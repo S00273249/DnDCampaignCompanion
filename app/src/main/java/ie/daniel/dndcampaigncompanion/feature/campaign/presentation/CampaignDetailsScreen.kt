@@ -40,7 +40,8 @@ fun CampaignDetailsScreen(
     onBack: () -> Unit,
     onEditCampaign: (String) -> Unit,
     onManageMembers: (String) -> Unit,
-    onManageCharacter: (String) -> Unit
+    onManageCharacter: (String) -> Unit,
+    onOpenSessions: (String) -> Unit
 ) {
     // Observes the campaign details and the main campaign state separately.
     val detailsState by campaignViewModel.detailsUiState.collectAsState()
@@ -163,6 +164,17 @@ fun CampaignDetailsScreen(
                                     text = it,
                                     style = MaterialTheme.typography.bodyLarge
                                 )
+                            }
+
+                            // Opens the sessions belonging to this campaign.
+                            // Available to both the Dungeon Master and players.
+                            Button(
+                                onClick = {
+                                    onOpenSessions(campaign.id)
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Sessions")
                             }
 
                             // These buttons are only displayed to the DM

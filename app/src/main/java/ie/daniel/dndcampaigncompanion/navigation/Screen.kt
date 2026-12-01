@@ -67,8 +67,30 @@ object Screen {
     }
 
     // Session navigation routes.
-    const val SESSIONS = "sessions"
-    const val SESSION_DETAILS = "session_details"
+    const val SESSIONS = "sessions/{campaignId}"
+    const val SESSION_CREATION = "session_creation/{campaignId}"
+    const val SESSION_DETAILS = "session_details/{sessionId}"
+    const val ACTIVE_SESSION = "active_session/{sessionId}"
+
+    // Builds the sessions route for a specific campaign.
+    fun sessions(campaignId: String): String {
+        return "sessions/$campaignId"
+    }
+
+    // Builds the session creation route for a specific campaign.
+    fun sessionCreation(campaignId: String): String {
+        return "session_creation/$campaignId"
+    }
+
+    // Builds the session details route for a specific session.
+    fun sessionDetails(sessionId: String): String {
+        return "session_details/$sessionId"
+    }
+
+    // Builds the active session route for a specific session.
+    fun activeSession(sessionId: String): String {
+        return "active_session/$sessionId"
+    }
 
     // Dice roller and campaign gallery routes.
     const val DICE_ROLLER = "dice_roller"

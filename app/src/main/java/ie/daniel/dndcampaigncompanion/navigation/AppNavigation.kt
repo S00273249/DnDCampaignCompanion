@@ -30,6 +30,14 @@ import ie.daniel.dndcampaigncompanion.feature.profile.presentation.ProfileEditSc
 import ie.daniel.dndcampaigncompanion.feature.profile.presentation.ProfileManagementScreen
 import ie.daniel.dndcampaigncompanion.feature.profile.presentation.ProfileSelectionScreen
 import ie.daniel.dndcampaigncompanion.feature.profile.presentation.ProfileViewModel
+import ie.daniel.dndcampaigncompanion.feature.session.presentation.SessionCreationScreen
+import ie.daniel.dndcampaigncompanion.feature.session.presentation.SessionViewModel
+import ie.daniel.dndcampaigncompanion.feature.session.presentation.SessionsScreen
+import ie.daniel.dndcampaigncompanion.feature.session.presentation.SessionDetailsScreen
+import ie.daniel.dndcampaigncompanion.feature.session.presentation.ActiveSessionScreen
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import ie.daniel.dndcampaigncompanion.data.local.entity.CampaignRole
 
 /**
  * Sets up navigation between the different screens in the application.
@@ -44,6 +52,7 @@ fun AppNavigation(
     profileViewModel: ProfileViewModel,
     campaignViewModel: CampaignViewModel,
     characterViewModel: CharacterViewModel,
+    sessionViewModel: SessionViewModel,
     startDestination: String = Screen.PROFILE_SELECTION,
     modifier: Modifier = Modifier
 ) {
@@ -229,6 +238,11 @@ fun AppNavigation(
                         navController.navigate(
                             Screen.campaignCharacterAssignment(selectedCampaignId)
                         )
+                    },
+                    onOpenSessions = { selectedCampaignId ->
+                        navController.navigate(
+                            Screen.sessions(selectedCampaignId)
+                        )
                     }
                 )
             } else {
@@ -406,13 +420,117 @@ fun AppNavigation(
             }
         }
 
-        // Session screens are currently placeholders.
-        composable(Screen.SESSIONS) {
-            PlaceholderScreen("Sessions")
+        // Displays the sessions belonging to a selected campaign.
+        composable(
+            route = Screen.SESSIONS,
+            arguments = listOf(
+                navArgument("campaignId") {
+                    type = NavType.StringType
+                }
+            )
+        ) { backStackEntry ->
+            val campaignId =
+                backStackEntry.arguments?.getString("campaignId")
+
+            // Observes the campaigns and memberships associated with the active profile.
+            val campaignState by campaignViewModel.uiState.collectAsState()
+
+            // Finds the current user's membership for the selected campaign.
+            val campaignMembership = campaignState.campaigns.firstOrNull {
+                it.campaign.id == campaignId
+            }?.membership
+
+            // Only the Dungeon Master is allowed to create sessions.
+            val isDungeonMaster =
+                campaignMembership?.role == CampaignRole.DM
+
+            if (campaignId != null) {
+                SessionsScreen(
+                    sessionViewModel = sessionViewModel,
+                    campaignId = campaignId,
+                    isDungeonMaster = isDungeonMaster,
+                    onBack = {
+                        navController.popBackStack()
+                    },
+                    onSessionSelected = { sessionId ->
+                        navController.navigate(
+                            Screen.sessionDetails(sessionId)
+                        )
+                    },
+                    onCreateSession = {
+                        navController.navigate(
+                            Screen.sessionCreation(campaignId)
+                        )
+                    }
+                )
+            } else {
+                PlaceholderScreen("Campaign not found")
+            }
         }
 
-        composable(Screen.SESSION_DETAILS) {
-            PlaceholderScreen("Session Details")
+        // Displays the form for creating a new planned session.
+        composable(
+            route = Screen.SESSION_CREATION,
+            arguments = listOf(
+                navArgument("campaignId") {
+                    type = NavType.StringType
+                }
+            )
+        ) { backStackEntry ->
+            val campaignId =
+                backStackEntry.arguments?.getString("campaignId")
+
+            if (campaignId != null) {
+                SessionCreationScreen(
+                    sessionViewModel = sessionViewModel,
+                    campaignId = campaignId,
+                    onSessionCreated = {
+                        // Returns to the sessions list after successful creation.
+                        navController.popBackStack()
+                    },
+                    onBack = {
+                        // Returns to the sessions list without creating a session.
+                        navController.popBackStack()
+                    }
+                )
+            } else {
+                PlaceholderScreen("Campaign not found")
+            }
+        }
+
+        // Displays the details of a selected session.
+        composable(
+            route = Screen.SESSION_DETAILS,
+            arguments = listOf(
+                navArgument("sessionId") {
+                    type = NavType.StringType
+                }
+            )
+        ) { backStackEntry ->
+            val sessionId =
+                backStackEntry.arguments?.getString("sessionId")
+
+            if (sessionId != null) {
+                SessionDetailsScreen(
+                    sessionViewModel = sessionViewModel,
+                    sessionId = sessionId,
+                    onBack = {
+                        navController.popBackStack()
+                    },
+                    onStartSession = {
+                        navController.navigate(
+                            Screen.activeSession(sessionId)
+                        )
+                    },
+                    onEnterSession = {
+                        navController.navigate(
+                            Screen.activeSession(sessionId)
+                        )
+                    }
+                )
+            } else {
+                PlaceholderScreen("Session not found")
+            }
         }
 
         // Opens the dice roller using the shared DiceRollViewModel.
@@ -425,6 +543,33 @@ fun AppNavigation(
         // Campaign gallery is not implemented yet.
         composable(Screen.CAMPAIGN_GALLERY) {
             PlaceholderScreen("Campaign Gallery")
+        }
+
+        // Opens the active-session environment for the selected session.
+        composable(
+            route = Screen.ACTIVE_SESSION,
+            arguments = listOf(
+                navArgument("sessionId") {
+                    type = NavType.StringType
+                }
+            )
+        ) { backStackEntry ->
+            val sessionId =
+                backStackEntry.arguments?.getString("sessionId")
+
+            if (sessionId != null) {
+                ActiveSessionScreen(
+                    sessionId = sessionId,
+                    sessionViewModel = sessionViewModel,
+                    campaignViewModel = campaignViewModel,
+                    onExitSession = {
+                        // Returns to the session details screen without ending the session.
+                        navController.popBackStack()
+                    }
+                )
+            } else {
+                PlaceholderScreen("Session not found")
+            }
         }
     }
 }

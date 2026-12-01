@@ -23,6 +23,8 @@ import ie.daniel.dndcampaigncompanion.feature.character.presentation.CharacterVi
 import ie.daniel.dndcampaigncompanion.feature.dice.presentation.DiceRollViewModel
 import ie.daniel.dndcampaigncompanion.feature.profile.presentation.ProfileViewModel
 import ie.daniel.dndcampaigncompanion.feature.profile.presentation.ProfileViewModelFactory
+import ie.daniel.dndcampaigncompanion.feature.session.presentation.SessionViewModel
+import ie.daniel.dndcampaigncompanion.feature.session.presentation.SessionViewModelFactory
 import ie.daniel.dndcampaigncompanion.navigation.AppNavigation
 import ie.daniel.dndcampaigncompanion.navigation.Screen
 import ie.daniel.dndcampaigncompanion.ui.theme.DnDCampaignCompanionTheme
@@ -94,6 +96,17 @@ class MainActivity : ComponentActivity() {
                     factory = CharacterViewModelFactory(
                         characterRepository =
                             appContainer.characterRepository,
+                        activeProfileDataStore =
+                            appContainer.activeProfileDataStore
+                    )
+                )
+
+                // Creates the session ViewModel and provides access to sessions
+                // and the currently selected user profile.
+                val sessionViewModel: SessionViewModel = viewModel(
+                    factory = SessionViewModelFactory(
+                        sessionRepository =
+                            appContainer.sessionRepository,
                         activeProfileDataStore =
                             appContainer.activeProfileDataStore
                     )
@@ -175,6 +188,7 @@ class MainActivity : ComponentActivity() {
                             profileViewModel = profileViewModel,
                             campaignViewModel = campaignViewModel,
                             characterViewModel = characterViewModel,
+                            sessionViewModel = sessionViewModel,
                             startDestination = startDestination,
                             modifier = Modifier.padding(innerPadding)
                         )

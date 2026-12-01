@@ -47,6 +47,14 @@ class SessionRepository(
         return sessionDao.getSessionById(sessionId)
     }
 
+    // Observes a session using its unique ID.
+    // The UI receives updates whenever the session changes in the database.
+    fun observeSessionById(
+        sessionId: String
+    ): Flow<SessionEntity?> {
+        return sessionDao.observeSessionById(sessionId)
+    }
+
     // Creates a new session for an active campaign.
     // Only the campaign's current Dungeon Master can schedule sessions.
     suspend fun createSession(
