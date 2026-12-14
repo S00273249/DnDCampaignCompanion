@@ -7,7 +7,9 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import ie.daniel.dndcampaigncompanion.data.local.converter.Converters
 import ie.daniel.dndcampaigncompanion.data.local.dao.CampaignCharacterDao
+import ie.daniel.dndcampaigncompanion.data.local.dao.CampaignCharacterSpellDao
 import ie.daniel.dndcampaigncompanion.data.local.dao.CampaignDao
+import ie.daniel.dndcampaigncompanion.data.local.dao.CampaignInventoryItemDao
 import ie.daniel.dndcampaigncompanion.data.local.dao.CampaignMembershipDao
 import ie.daniel.dndcampaigncompanion.data.local.dao.CampaignPhotoDao
 import ie.daniel.dndcampaigncompanion.data.local.dao.CharacterDao
@@ -16,7 +18,9 @@ import ie.daniel.dndcampaigncompanion.data.local.dao.SessionDao
 import ie.daniel.dndcampaigncompanion.data.local.dao.SessionNoteDao
 import ie.daniel.dndcampaigncompanion.data.local.dao.UserProfileDao
 import ie.daniel.dndcampaigncompanion.data.local.entity.CampaignCharacterEntity
+import ie.daniel.dndcampaigncompanion.data.local.entity.CampaignCharacterSpellEntity
 import ie.daniel.dndcampaigncompanion.data.local.entity.CampaignEntity
+import ie.daniel.dndcampaigncompanion.data.local.entity.CampaignInventoryItemEntity
 import ie.daniel.dndcampaigncompanion.data.local.entity.CampaignMembershipEntity
 import ie.daniel.dndcampaigncompanion.data.local.entity.CampaignPhotoEntity
 import ie.daniel.dndcampaigncompanion.data.local.entity.CharacterEntity
@@ -40,14 +44,16 @@ import ie.daniel.dndcampaigncompanion.data.local.entity.UserProfileEntity
         CampaignMembershipEntity::class,
         CharacterEntity::class,
         CampaignCharacterEntity::class,
+        CampaignInventoryItemEntity::class,
+        CampaignCharacterSpellEntity::class,
         SessionEntity::class,
         SessionNoteEntity::class,
         DiceRollEntity::class,
         CampaignPhotoEntity::class
     ],
     // Database version used by Room to track changes to the database structure.
-    // This is now the second version following the campaign photo changes.
-    version = 2,
+    // Version 3 adds campaign character gold, inventory items and spells.
+    version = 3,
 
     // Disables exporting the database schema to a separate file.
     exportSchema = false
@@ -70,6 +76,12 @@ abstract class AppDatabase : RoomDatabase() {
 
     // Provides access to database operations for character assignments within campaigns.
     abstract fun campaignCharacterDao(): CampaignCharacterDao
+
+    // Provides access to database operations for campaign inventory items.
+    abstract fun campaignInventoryItemDao(): CampaignInventoryItemDao
+
+    // Provides access to database operations for character spells within campaigns.
+    abstract fun campaignCharacterSpellDao(): CampaignCharacterSpellDao
 
     // Provides access to database operations for campaign sessions.
     abstract fun sessionDao(): SessionDao
@@ -173,6 +185,76 @@ abstract class AppDatabase : RoomDatabase() {
 
                 db.execSQL(
                     "CREATE INDEX index_campaign_photos_sessionId_capturedAt ON campaign_photos(sessionId, capturedAt)"
+                )
+            }
+        }
+
+        // Migrates the database from version 2 to version 3.
+        // This adds gold to campaign characters and creates the inventory and spell tables.
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+
+                // Adds the gold column to existing campaign character assignments.
+                // Existing characters receive 0 gold so their current data is preserved.
+                db.execSQL(
+                    """
+                    ALTER TABLE campaign_characters
+                    ADD COLUMN gold INTEGER NOT NULL DEFAULT 0
+                    """.trimIndent()
+                )
+
+                // Creates a table for inventory items belonging to campaign characters.
+                // Each item is linked to its character assignment using campaignCharacterId.
+                db.execSQL(
+                    """
+                    CREATE TABLE campaign_inventory_items (
+                        id TEXT NOT NULL,
+                        campaignCharacterId TEXT NOT NULL,
+                        name TEXT NOT NULL,
+                        type TEXT NOT NULL,
+                        quantity INTEGER NOT NULL,
+                        value INTEGER,
+                        PRIMARY KEY(id),
+                        FOREIGN KEY(campaignCharacterId)
+                            REFERENCES campaign_characters(id)
+                            ON UPDATE NO ACTION
+                            ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+
+                // Creates an index to make it quicker to retrieve items for a character.
+                db.execSQL(
+                    """
+                    CREATE INDEX index_campaign_inventory_items_campaignCharacterId
+                    ON campaign_inventory_items(campaignCharacterId)
+                    """.trimIndent()
+                )
+
+                // Creates a table for spells belonging to campaign characters.
+                // Each spell is linked to its character assignment using campaignCharacterId.
+                db.execSQL(
+                    """
+                    CREATE TABLE campaign_character_spells (
+                        id TEXT NOT NULL,
+                        campaignCharacterId TEXT NOT NULL,
+                        name TEXT NOT NULL,
+                        description TEXT,
+                        PRIMARY KEY(id),
+                        FOREIGN KEY(campaignCharacterId)
+                            REFERENCES campaign_characters(id)
+                            ON UPDATE NO ACTION
+                            ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+
+                // Creates an index to make it quicker to retrieve spells for a character.
+                db.execSQL(
+                    """
+                    CREATE INDEX index_campaign_character_spells_campaignCharacterId
+                    ON campaign_character_spells(campaignCharacterId)
+                    """.trimIndent()
                 )
             }
         }

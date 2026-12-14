@@ -39,9 +39,14 @@ object DatabaseProvider {
                 "dnd_campaign_companion_database"
 
             )
-                // Registers the migration so existing databases can upgrade safely.
-                .addMigrations(AppDatabase.MIGRATION_1_2)
-                .build().also { database ->
+                // Registers the migrations so existing databases can upgrade safely.
+                // Both migrations are needed so users with older database versions can update.
+                .addMigrations(
+                    AppDatabase.MIGRATION_1_2,
+                    AppDatabase.MIGRATION_2_3
+                )
+                .build()
+                .also { database ->
 
                     // Saves the newly created database instance so it can be reused.
                     INSTANCE = database

@@ -4,6 +4,7 @@ import android.content.Context
 import ie.daniel.dndcampaigncompanion.data.local.ActiveProfileDataStore
 import ie.daniel.dndcampaigncompanion.data.local.DatabaseProvider
 import ie.daniel.dndcampaigncompanion.data.local.PhotoStorageManager
+import ie.daniel.dndcampaigncompanion.data.repository.CampaignCharacterDetailsRepository
 import ie.daniel.dndcampaigncompanion.data.repository.CampaignCharacterRepository
 import ie.daniel.dndcampaigncompanion.data.repository.CampaignMembershipRepository
 import ie.daniel.dndcampaigncompanion.data.repository.CampaignPhotoRepository
@@ -58,6 +59,15 @@ class AppContainer(context: Context) {
     // their campaign-specific character information.
     val campaignCharacterRepository =
         CampaignCharacterRepository(database)
+
+    // Handles managing campaign-specific character inventory and spells.
+    // The inventory and spell DAOs are passed in so the repository
+    // can save and retrieve these details from the database.
+    val campaignCharacterDetailsRepository =
+        CampaignCharacterDetailsRepository(
+            inventoryDao = database.campaignInventoryItemDao(),
+            spellDao = database.campaignCharacterSpellDao()
+        )
 
     // Handles scheduling and managing campaign sessions.
     val sessionRepository = SessionRepository(database)

@@ -1,5 +1,6 @@
 package ie.daniel.dndcampaigncompanion.data.local.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -10,7 +11,10 @@ import androidx.room.PrimaryKey
  *
  * This entity stores the relationship between a campaign, a character and
  * the user controlling that character. It also stores campaign-specific
- * character information such as level, experience, hit points and ability scores.
+ * character information such as level, experience, hit points, ability scores and gold.
+ *
+ * Campaign-specific progress is stored here rather than in CharacterEntity,
+ * allowing the same saved character to have different stats in different campaigns.
  *
  * A character can remain in the database after leaving a campaign.
  * The isActive field tracks whether the assignment is currently active.
@@ -99,6 +103,11 @@ data class CampaignCharacterEntity(
     val wisdom: Int? = null,
 
     val charisma: Int? = null,
+
+    // The amount of gold the character currently has in this campaign.
+    // The database default keeps existing assignments at 0 when this column is added.
+    @ColumnInfo(defaultValue = "0")
+    val gold: Int = 0,
 
     // Records when the character joined the campaign.
     val joinedAt: Long,
