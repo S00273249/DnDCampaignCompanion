@@ -37,6 +37,8 @@ import ie.daniel.dndcampaigncompanion.data.local.entity.CampaignPhotoEntity
 import ie.daniel.dndcampaigncompanion.feature.dice.presentation.DiceRollScreen
 import ie.daniel.dndcampaigncompanion.feature.dice.presentation.DiceRollViewModel
 import ie.daniel.dndcampaigncompanion.feature.session.presentation.ActiveSessionDestination
+import ie.daniel.dndcampaigncompanion.feature.session.presentation.CharacterScreen
+import ie.daniel.dndcampaigncompanion.feature.session.presentation.CharacterViewModel
 import ie.daniel.dndcampaigncompanion.feature.session.presentation.JournalScreen
 import ie.daniel.dndcampaigncompanion.feature.session.presentation.JournalViewModel
 
@@ -48,12 +50,14 @@ fun ActiveSessionContent(
     selectedDestination: ActiveSessionDestination,
     isDungeonMaster: Boolean,
     currentUserId: String,
+    campaignId: String,
     campaignPhotos: List<CampaignPhotoEntity>,
     uploaderUsernames: Map<String, String>,
     photosLoading: Boolean,
     photoErrorMessage: String?,
     diceRollViewModel: DiceRollViewModel,
     journalViewModel: JournalViewModel,
+    characterViewModel: CharacterViewModel,
     onPhotoCaptured: (Uri) -> Unit,
     onPhotoImported: (Uri) -> Unit,
     onDeletePhoto: (String) -> Unit,
@@ -180,6 +184,15 @@ fun ActiveSessionContent(
             ActiveSessionStatus(
                 message = "Campaign member not found",
                 description = "Select a valid campaign profile to continue."
+            )
+        }
+
+        selectedDestination == ActiveSessionDestination.CHARACTER && !isDungeonMaster -> {
+            CharacterScreen(
+                campaignId = campaignId,
+                userId = currentUserId,
+                viewModel = characterViewModel,
+                modifier = Modifier.fillMaxSize()
             )
         }
 

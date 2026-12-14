@@ -1,5 +1,6 @@
 package ie.daniel.dndcampaigncompanion.data.local.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -9,7 +10,7 @@ import androidx.room.PrimaryKey
  * Represents a player character saved by a user.
  *
  * This entity stores the character's personal information, appearance,
- * background and ability scores. Each character is linked to the user
+ * background, ability scores and hit die. Each character is linked to the user
  * who created and owns it.
  *
  * Characters can be soft deleted, allowing them to be hidden from normal
@@ -80,6 +81,11 @@ data class CharacterEntity(
     val wisdom: Int? = null,
 
     val charisma: Int? = null,
+
+    // The character's hit die, used when calculating maximum hit points.
+    // Defaults to a D8 if no other hit die has been selected.
+    @ColumnInfo(defaultValue = "8")
+    val hitDie: Int = 8,
 
     // Records when the character was originally created.
     val createdAt: Long,

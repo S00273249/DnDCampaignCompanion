@@ -11,6 +11,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -47,6 +48,9 @@ fun CharacterCreationScreen(
     var alignment by rememberSaveable { mutableStateOf("") }
     var description by rememberSaveable { mutableStateOf("") }
     var backstory by rememberSaveable { mutableStateOf("") }
+
+    // D8 is the default Hit Die. The selected value is saved with the form state.
+    var hitDie by rememberSaveable { mutableStateOf(8) }
 
     // Ability scores are initially stored as strings because text fields
     // accept text input. They are converted to integers when the form is submitted.
@@ -173,6 +177,32 @@ fun CharacterCreationScreen(
             )
 
             Text(
+                text = "Hit Die",
+                style = MaterialTheme.typography.titleLarge
+            )
+
+            Text(
+                text = "Select the Hit Die used by this character's class. This is used to calculate maximum HP.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            // Allow the player to choose one of the four standard Hit Die sizes.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf(6, 8, 10, 12).forEach { die ->
+                    FilterChip(
+                        selected = hitDie == die,
+                        onClick = { hitDie = die },
+                        label = { Text("D$die") },
+                        enabled = !operationState.isProcessing
+                    )
+                }
+            }
+
+            Text(
                 text = "Ability Scores",
                 style = MaterialTheme.typography.titleLarge
             )
@@ -273,10 +303,8 @@ fun CharacterCreationScreen(
                         return@Button
                     }
 
-                    // Pass the validated form data to the ViewModel.
-                    // Optional text fields are trimmed and converted to null
-                    // when left blank. Ability scores are also converted to
-                    // integers, with blank values becoming null.
+                    // Pass the validated form data to the ViewModel for storage.
+                    // Optional text fields and ability scores become null when blank.
                     viewModel.createCharacter(
                         name = name.trim(),
                         species = species.trim().ifBlank { null },
@@ -292,6 +320,7 @@ fun CharacterCreationScreen(
                         intelligence = intelligence.toIntOrNull(),
                         wisdom = wisdom.toIntOrNull(),
                         charisma = charisma.toIntOrNull(),
+                        hitDie = hitDie,
                         onSuccess = {
                             // Notify the parent navigation when saving succeeds.
                             onCharacterCreated()

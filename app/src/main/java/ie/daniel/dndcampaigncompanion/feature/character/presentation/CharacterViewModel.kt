@@ -164,6 +164,7 @@ class CharacterViewModel(
         intelligence: Int?,
         wisdom: Int?,
         charisma: Int?,
+        hitDie: Int = 8,
         onSuccess: (CharacterEntity) -> Unit
     ) {
         viewModelScope.launch {
@@ -181,7 +182,8 @@ class CharacterViewModel(
                     "No active profile is selected."
                 }
 
-                // Pass the character information to the repository for storage.
+                // Pass the character information, including its Hit Die,
+                // to the repository for storage.
                 val character = characterRepository.createCharacter(
                     ownerId = ownerId,
                     name = name,
@@ -197,7 +199,8 @@ class CharacterViewModel(
                     constitution = constitution,
                     intelligence = intelligence,
                     wisdom = wisdom,
-                    charisma = charisma
+                    charisma = charisma,
+                    hitDie = hitDie
                 )
 
                 // Reset the operation state after a successful save.

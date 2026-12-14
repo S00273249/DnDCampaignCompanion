@@ -2,6 +2,7 @@ package ie.daniel.dndcampaigncompanion.feature.character.presentation
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -10,6 +11,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -17,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,7 +28,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.runtime.LaunchedEffect
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -53,6 +55,9 @@ fun CharacterEditScreen(
     var alignment by rememberSaveable(characterId) { mutableStateOf("") }
     var description by rememberSaveable(characterId) { mutableStateOf("") }
     var backstory by rememberSaveable(characterId) { mutableStateOf("") }
+
+    // Store the selected Hit Die as an integer.
+    var hitDie by rememberSaveable(characterId) { mutableStateOf(8) }
 
     // Ability scores are stored as strings while the user edits them
     // and converted to integers when the changes are saved.
@@ -93,6 +98,7 @@ fun CharacterEditScreen(
             alignment = character.alignment.orEmpty()
             description = character.description.orEmpty()
             backstory = character.backstory.orEmpty()
+            hitDie = character.hitDie
 
             // Convert nullable integer scores into strings for the text fields.
             // Missing scores are represented by empty strings.
@@ -256,6 +262,32 @@ fun CharacterEditScreen(
                     )
 
                     Text(
+                        text = "Hit Die",
+                        style = MaterialTheme.typography.titleLarge
+                    )
+
+                    Text(
+                        text = "Select the Hit Die used by this character's class. This is used to calculate maximum HP.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    // Allow the player to change the character's Hit Die.
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf(6, 8, 10, 12).forEach { die ->
+                            FilterChip(
+                                selected = hitDie == die,
+                                onClick = { hitDie = die },
+                                label = { Text("D$die") },
+                                enabled = !operationState.isProcessing
+                            )
+                        }
+                    }
+
+                    Text(
                         text = "Ability Scores",
                         style = MaterialTheme.typography.titleLarge
                     )
@@ -354,9 +386,8 @@ fun CharacterEditScreen(
                                 return@Button
                             }
 
-                            // Create an updated copy of the existing character.
-                            // This preserves fields not being edited here, such as
-                            // its ID and ownership information.
+                            // Save the updated character while preserving its
+                            // existing ID, owner and other unchanged information.
                             viewModel.updateCharacter(
                                 character = character.copy(
                                     name = name.trim(),
@@ -372,7 +403,8 @@ fun CharacterEditScreen(
                                     constitution = constitution.toIntOrNull(),
                                     intelligence = intelligence.toIntOrNull(),
                                     wisdom = wisdom.toIntOrNull(),
-                                    charisma = charisma.toIntOrNull()
+                                    charisma = charisma.toIntOrNull(),
+                                    hitDie = hitDie
                                 ),
                                 onSuccess = onCharacterUpdated
                             )

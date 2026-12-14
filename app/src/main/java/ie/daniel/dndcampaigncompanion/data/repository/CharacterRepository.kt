@@ -63,12 +63,18 @@ class CharacterRepository(
         constitution: Int? = null,
         intelligence: Int? = null,
         wisdom: Int? = null,
-        charisma: Int? = null
+        charisma: Int? = null,
+        hitDie: Int = 8
     ): CharacterEntity {
 
         // Makes sure the character has a name before it is saved.
         require(name.isNotBlank()) {
             "Character name cannot be empty."
+        }
+
+        // Makes sure the selected hit die is one of the standard D&D options.
+        require(hitDie in listOf(6, 8, 10, 12)) {
+            "Hit die must be D6, D8, D10 or D12."
         }
 
         // Uses the same timestamp for the character's creation and last update times.
@@ -94,6 +100,7 @@ class CharacterRepository(
             intelligence = intelligence,
             wisdom = wisdom,
             charisma = charisma,
+            hitDie = hitDie,
             createdAt = currentTime,
             updatedAt = currentTime
         )
@@ -120,6 +127,11 @@ class CharacterRepository(
         // Makes sure the updated character still has a valid name.
         require(character.name.isNotBlank()) {
             "Character name cannot be empty."
+        }
+
+        // Makes sure the selected hit die is one of the standard D&D options.
+        require(character.hitDie in listOf(6, 8, 10, 12)) {
+            "Hit die must be D6, D8, D10 or D12."
         }
 
         // Saves an updated copy of the character.

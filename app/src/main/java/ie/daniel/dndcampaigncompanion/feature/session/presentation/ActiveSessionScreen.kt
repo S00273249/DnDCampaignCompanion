@@ -51,6 +51,16 @@ fun ActiveSessionScreen(
         )
     )
 
+    // Creates the Character ViewModel using the campaign character repositories.
+    // This is separate from the ViewModel used for character creation and management.
+    val characterViewModel: CharacterViewModel = viewModel(
+        factory = CharacterViewModelFactory(
+            characterRepository = appContainer.characterRepository,
+            campaignCharacterRepository = appContainer.campaignCharacterRepository,
+            characterDetailsRepository = appContainer.campaignCharacterDetailsRepository
+        )
+    )
+
     LaunchedEffect(sessionId) {
         sessionViewModel.loadSession(sessionId)
     }
@@ -250,12 +260,14 @@ fun ActiveSessionScreen(
                         selectedDestination = selectedDestination,
                         isDungeonMaster = isDungeonMaster,
                         currentUserId = selectedSessionMember?.membership?.userId.orEmpty(),
+                        campaignId = session?.campaignId.orEmpty(),
                         campaignPhotos = campaignPhotosState.photos,
                         uploaderUsernames = uploaderUsernames,
                         photosLoading = campaignPhotosState.isLoading,
                         photoErrorMessage = campaignPhotosState.errorMessage,
                         diceRollViewModel = diceRollViewModel,
                         journalViewModel = journalViewModel,
+                        characterViewModel = characterViewModel,
                         onPhotoCaptured = { uri ->
                             selectedSessionMember?.membership?.userId?.let { userId ->
                                 sessionViewModel.recordSessionPhoto(

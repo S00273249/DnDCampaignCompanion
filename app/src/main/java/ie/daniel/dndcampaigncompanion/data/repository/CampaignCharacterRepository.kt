@@ -53,6 +53,30 @@ class CampaignCharacterRepository(
         return campaignCharacterDao.getCharacterParticipationHistory(characterId)
     }
 
+    // Calculates maximum HP using the character's hit die, level and Constitution.
+    // The first level receives the full hit die, while later levels use the fixed average.
+    private fun calculateMaximumHitPoints(
+        hitDie: Int,
+        level: Int,
+        constitution: Int?
+    ): Int {
+
+        // Uses 10 as the default Constitution score if no score has been entered.
+        val constitutionScore = constitution ?: 10
+
+        // Calculates the Constitution modifier, rounding negative values down correctly.
+        val constitutionModifier = Math.floorDiv(constitutionScore - 10, 2)
+
+        // Calculates the HP gained at level 1.
+        val firstLevelHp = maxOf(1, hitDie + constitutionModifier)
+
+        // Calculates the fixed average HP gained at each additional level.
+        val laterLevelHp = maxOf(1, hitDie / 2 + 1 + constitutionModifier)
+
+        // Adds the starting HP to the HP gained from all additional levels.
+        return firstLevelHp + (level - 1) * laterLevelHp
+    }
+
     // Assigns a character to a user within a campaign.
     suspend fun assignCharacter(
         campaignId: String,
@@ -134,6 +158,13 @@ class CampaignCharacterRepository(
                     )
             }
 
+            // Calculates the character's starting maximum HP using its hit die and Constitution.
+            val startingMaxHp = calculateMaximumHitPoints(
+                hitDie = character.hitDie,
+                level = 1,
+                constitution = character.constitution
+            )
+
             // Creates a new campaign character assignment.
             // A random UUID is used to generate a unique ID for the assignment.
             // The character's ability scores are copied into the assignment so they
@@ -143,6 +174,8 @@ class CampaignCharacterRepository(
                 campaignId = campaignId,
                 characterId = characterId,
                 userId = userId,
+                currentHp = startingMaxHp,
+                maxHp = startingMaxHp,
                 strength = character.strength,
                 dexterity = character.dexterity,
                 constitution = character.constitution,
@@ -217,7 +250,46 @@ class CampaignCharacterRepository(
             "The identity and participation history of an assignment cannot be changed."
         }
 
+        // Makes sure the character has a valid level.
+        require(assignment.level >= 1) {
+            "Character level must be at least 1."
+        }
+
+        // Makes sure current HP cannot be negative.
+        require((assignment.currentHp ?: 0) >= 0) {
+            "Current HP cannot be negative."
+        }
+
+        // Retrieves the reusable character to access its hit die.
+        // Campaign-specific Constitution is taken from the assignment instead.
+        val character = characterDao.getUserCharacter(
+            assignment.userId,
+            assignment.characterId
+        ) ?: throw IllegalArgumentException(
+            "Character not found or does not belong to this user."
+        )
+
+        // Recalculates maximum HP using the updated level and Constitution.
+        val newMaxHp = calculateMaximumHitPoints(
+            hitDie = character.hitDie,
+            level = assignment.level,
+            constitution = assignment.constitution
+        )
+
+        // Keeps the character's current HP when maximum HP changes.
+        // If the new maximum is lower, current HP is capped at the new maximum.
+        // Increasing maximum HP does not automatically heal the character.
+        val newCurrentHp = (assignment.currentHp
+            ?: existingAssignment.currentHp
+            ?: newMaxHp).coerceAtMost(newMaxHp)
+
         // Saves the updated campaign character information.
-        campaignCharacterDao.updateCampaignCharacter(assignment)
+        // Maximum HP is calculated here rather than accepted directly from the UI.
+        campaignCharacterDao.updateCampaignCharacter(
+            assignment.copy(
+                currentHp = newCurrentHp,
+                maxHp = newMaxHp
+            )
+        )
     }
 }

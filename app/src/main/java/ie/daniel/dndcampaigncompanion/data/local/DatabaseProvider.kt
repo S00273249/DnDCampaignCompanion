@@ -40,10 +40,11 @@ object DatabaseProvider {
 
             )
                 // Registers the migrations so existing databases can upgrade safely.
-                // Both migrations are needed so users with older database versions can update.
+                // All previous migrations are retained so older database versions can update.
                 .addMigrations(
                     AppDatabase.MIGRATION_1_2,
-                    AppDatabase.MIGRATION_2_3
+                    AppDatabase.MIGRATION_2_3,
+                    AppDatabase.MIGRATION_3_4
                 )
                 .build()
                 .also { database ->

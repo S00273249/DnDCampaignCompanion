@@ -51,9 +51,8 @@ import ie.daniel.dndcampaigncompanion.data.local.entity.UserProfileEntity
         DiceRollEntity::class,
         CampaignPhotoEntity::class
     ],
-    // Database version used by Room to track changes to the database structure.
-    // Version 3 adds campaign character gold, inventory items and spells.
-    version = 3,
+    // Version 4 adds the hitDie column to saved characters.
+    version = 4,
 
     // Disables exporting the database schema to a separate file.
     exportSchema = false
@@ -254,6 +253,22 @@ abstract class AppDatabase : RoomDatabase() {
                     """
                     CREATE INDEX index_campaign_character_spells_campaignCharacterId
                     ON campaign_character_spells(campaignCharacterId)
+                    """.trimIndent()
+                )
+            }
+        }
+
+        // Migrates the database from version 3 to version 4.
+        // This adds the hitDie column to saved characters.
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+
+                // Existing characters receive a D8 as their default hit die.
+                // This preserves all existing character information.
+                db.execSQL(
+                    """
+                    ALTER TABLE characters
+                    ADD COLUMN hitDie INTEGER NOT NULL DEFAULT 8
                     """.trimIndent()
                 )
             }
