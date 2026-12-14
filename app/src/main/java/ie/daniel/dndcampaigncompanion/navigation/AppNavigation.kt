@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavHostController
@@ -11,6 +13,7 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
+import ie.daniel.dndcampaigncompanion.data.local.entity.CampaignRole
 import ie.daniel.dndcampaigncompanion.feature.campaign.presentation.CampaignCreationScreen
 import ie.daniel.dndcampaigncompanion.feature.campaign.presentation.CampaignDetailsScreen
 import ie.daniel.dndcampaigncompanion.feature.campaign.presentation.CampaignEditScreen
@@ -30,14 +33,11 @@ import ie.daniel.dndcampaigncompanion.feature.profile.presentation.ProfileEditSc
 import ie.daniel.dndcampaigncompanion.feature.profile.presentation.ProfileManagementScreen
 import ie.daniel.dndcampaigncompanion.feature.profile.presentation.ProfileSelectionScreen
 import ie.daniel.dndcampaigncompanion.feature.profile.presentation.ProfileViewModel
+import ie.daniel.dndcampaigncompanion.feature.session.presentation.ActiveSessionScreen
 import ie.daniel.dndcampaigncompanion.feature.session.presentation.SessionCreationScreen
+import ie.daniel.dndcampaigncompanion.feature.session.presentation.SessionDetailsScreen
 import ie.daniel.dndcampaigncompanion.feature.session.presentation.SessionViewModel
 import ie.daniel.dndcampaigncompanion.feature.session.presentation.SessionsScreen
-import ie.daniel.dndcampaigncompanion.feature.session.presentation.SessionDetailsScreen
-import ie.daniel.dndcampaigncompanion.feature.session.presentation.ActiveSessionScreen
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import ie.daniel.dndcampaigncompanion.data.local.entity.CampaignRole
 
 /**
  * Sets up navigation between the different screens in the application.
@@ -56,21 +56,16 @@ fun AppNavigation(
     startDestination: String = Screen.PROFILE_SELECTION,
     modifier: Modifier = Modifier
 ) {
-    // NavHost connects each route to the Composable screen it should display.
-    // The supplied start destination determines which screen opens first.
     NavHost(
         navController = navController,
         startDestination = startDestination,
         modifier = modifier.fillMaxSize()
     ) {
-        // Displays existing profiles and allows the user to create a new one.
         composable(Screen.PROFILE_SELECTION) {
             ProfileSelectionScreen(
                 viewModel = profileViewModel,
                 onProfileSelected = {
                     navController.navigate(Screen.CAMPAIGNS) {
-                        // Remove profile selection from the back stack so that
-                        // pressing Back does not return to the selection screen.
                         popUpTo(Screen.PROFILE_SELECTION) {
                             inclusive = true
                         }
@@ -82,21 +77,16 @@ fun AppNavigation(
             )
         }
 
-        // Displays the profile creation form.
         composable(Screen.PROFILE_CREATION) {
             ProfileCreationScreen(
                 viewModel = profileViewModel,
                 onProfileCreated = {
-                    // If profile creation was opened from profile management,
-                    // return there instead of navigating to the campaigns screen.
                     if (
                         navController.previousBackStackEntry
                             ?.destination?.route == Screen.PROFILE_MANAGEMENT
                     ) {
                         navController.popBackStack()
                     } else {
-                        // Otherwise, continue to the campaigns screen and remove
-                        // profile selection from the back stack.
                         navController.navigate(Screen.CAMPAIGNS) {
                             popUpTo(Screen.PROFILE_SELECTION) {
                                 inclusive = true
@@ -110,8 +100,6 @@ fun AppNavigation(
             )
         }
 
-        // The profile ID is supplied as a navigation argument so the correct
-        // profile can be loaded for editing.
         composable(
             route = Screen.PROFILE_EDIT,
             arguments = listOf(
@@ -135,21 +123,17 @@ fun AppNavigation(
                     }
                 )
             } else {
-                // Displayed if the expected profile ID was not provided.
                 PlaceholderScreen("Profile not found")
             }
         }
 
-        // Allows the user to manage saved profiles and switch the active profile.
         composable(Screen.PROFILE_MANAGEMENT) {
             ProfileManagementScreen(
                 viewModel = profileViewModel,
                 onSwitchProfile = { profileId ->
-                    // Updates the active profile before returning to campaigns.
                     profileViewModel.selectProfile(profileId)
 
                     navController.navigate(Screen.CAMPAIGNS) {
-                        // Remove profile management so Back does not return to it.
                         popUpTo(Screen.PROFILE_MANAGEMENT) {
                             inclusive = true
                         }
@@ -169,7 +153,6 @@ fun AppNavigation(
             )
         }
 
-        // Main campaign list for the currently selected profile.
         composable(Screen.CAMPAIGNS) {
             CampaignsScreen(
                 campaignViewModel = campaignViewModel,
@@ -181,7 +164,6 @@ fun AppNavigation(
                     navController.navigate(Screen.CAMPAIGN_CREATION)
                 },
                 onCampaignSelected = { campaignId ->
-                    // Opens the selected campaign's details using its ID.
                     navController.navigate(
                         Screen.campaignDetails(campaignId)
                     )
@@ -192,7 +174,6 @@ fun AppNavigation(
             )
         }
 
-        // Displays the form for creating a new campaign.
         composable(Screen.CAMPAIGN_CREATION) {
             CampaignCreationScreen(
                 campaignViewModel = campaignViewModel,
@@ -205,7 +186,6 @@ fun AppNavigation(
             )
         }
 
-        // Opens the details of a specific campaign.
         composable(
             route = Screen.CAMPAIGN_DETAILS,
             arguments = listOf(
@@ -250,7 +230,6 @@ fun AppNavigation(
             }
         }
 
-        // Opens the edit screen for a specific campaign.
         composable(
             route = Screen.CAMPAIGN_EDIT,
             arguments = listOf(
@@ -278,7 +257,6 @@ fun AppNavigation(
             }
         }
 
-        // Allows the Dungeon Master to manage the members of a campaign.
         composable(
             route = Screen.CAMPAIGN_MEMBER_MANAGEMENT,
             arguments = listOf(
@@ -303,7 +281,6 @@ fun AppNavigation(
             }
         }
 
-        // Allows campaign characters to be assigned to campaign members.
         composable(
             route = Screen.CAMPAIGN_CHARACTER_ASSIGNMENT,
             arguments = listOf(
@@ -328,7 +305,6 @@ fun AppNavigation(
             }
         }
 
-        // Displays the saved characters belonging to the active profile.
         composable(Screen.CHARACTERS) {
             CharacterListScreen(
                 viewModel = characterViewModel,
@@ -346,7 +322,6 @@ fun AppNavigation(
             )
         }
 
-        // Displays the form for creating a new character.
         composable(Screen.CHARACTER_CREATION) {
             CharacterCreationScreen(
                 viewModel = characterViewModel,
@@ -359,7 +334,6 @@ fun AppNavigation(
             )
         }
 
-        // Displays the details of a specific character.
         composable(
             route = Screen.CHARACTER_DETAILS,
             arguments = listOf(
@@ -392,7 +366,6 @@ fun AppNavigation(
             }
         }
 
-        // Opens the edit screen for a specific character.
         composable(
             route = Screen.CHARACTER_EDIT,
             arguments = listOf(
@@ -420,7 +393,6 @@ fun AppNavigation(
             }
         }
 
-        // Displays the sessions belonging to a selected campaign.
         composable(
             route = Screen.SESSIONS,
             arguments = listOf(
@@ -432,15 +404,12 @@ fun AppNavigation(
             val campaignId =
                 backStackEntry.arguments?.getString("campaignId")
 
-            // Observes the campaigns and memberships associated with the active profile.
             val campaignState by campaignViewModel.uiState.collectAsState()
 
-            // Finds the current user's membership for the selected campaign.
             val campaignMembership = campaignState.campaigns.firstOrNull {
                 it.campaign.id == campaignId
             }?.membership
 
-            // Only the Dungeon Master is allowed to create sessions.
             val isDungeonMaster =
                 campaignMembership?.role == CampaignRole.DM
 
@@ -468,7 +437,6 @@ fun AppNavigation(
             }
         }
 
-        // Displays the form for creating a new planned session.
         composable(
             route = Screen.SESSION_CREATION,
             arguments = listOf(
@@ -485,11 +453,9 @@ fun AppNavigation(
                     sessionViewModel = sessionViewModel,
                     campaignId = campaignId,
                     onSessionCreated = {
-                        // Returns to the sessions list after successful creation.
                         navController.popBackStack()
                     },
                     onBack = {
-                        // Returns to the sessions list without creating a session.
                         navController.popBackStack()
                     }
                 )
@@ -498,7 +464,6 @@ fun AppNavigation(
             }
         }
 
-        // Displays the details of a selected session.
         composable(
             route = Screen.SESSION_DETAILS,
             arguments = listOf(
@@ -533,19 +498,16 @@ fun AppNavigation(
             }
         }
 
-        // Opens the dice roller using the shared DiceRollViewModel.
         composable(Screen.DICE_ROLLER) {
             DiceRollScreen(
                 viewModel = diceRollViewModel
             )
         }
 
-        // Campaign gallery is not implemented yet.
         composable(Screen.CAMPAIGN_GALLERY) {
             PlaceholderScreen("Campaign Gallery")
         }
 
-        // Opens the active-session environment for the selected session.
         composable(
             route = Screen.ACTIVE_SESSION,
             arguments = listOf(
@@ -562,8 +524,8 @@ fun AppNavigation(
                     sessionId = sessionId,
                     sessionViewModel = sessionViewModel,
                     campaignViewModel = campaignViewModel,
+                    diceRollViewModel = diceRollViewModel,
                     onExitSession = {
-                        // Returns to the session details screen without ending the session.
                         navController.popBackStack()
                     }
                 )
@@ -574,10 +536,6 @@ fun AppNavigation(
     }
 }
 
-/**
- * A simple reusable screen shown for navigation destinations
- * that have not been implemented yet, or when a required ID is missing.
- */
 @Composable
 private fun PlaceholderScreen(title: String) {
     Box(

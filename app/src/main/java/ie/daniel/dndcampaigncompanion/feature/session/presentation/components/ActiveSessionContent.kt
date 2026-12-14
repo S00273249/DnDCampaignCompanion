@@ -22,6 +22,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,6 +34,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ie.daniel.dndcampaigncompanion.data.local.PhotoStorageManager
 import ie.daniel.dndcampaigncompanion.data.local.entity.CampaignPhotoEntity
+import ie.daniel.dndcampaigncompanion.feature.dice.presentation.DiceRollScreen
+import ie.daniel.dndcampaigncompanion.feature.dice.presentation.DiceRollViewModel
 import ie.daniel.dndcampaigncompanion.feature.session.presentation.ActiveSessionDestination
 
 @Composable
@@ -47,6 +50,7 @@ fun ActiveSessionContent(
     uploaderUsernames: Map<String, String>,
     photosLoading: Boolean,
     photoErrorMessage: String?,
+    diceRollViewModel: DiceRollViewModel,
     onPhotoCaptured: (Uri) -> Unit,
     onPhotoImported: (Uri) -> Unit,
     onDeletePhoto: (String) -> Unit,
@@ -63,13 +67,11 @@ fun ActiveSessionContent(
         mutableStateOf(false)
     }
 
-    // Opens Android's photo picker when the user chooses to import an image.
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
         if (uri != null) {
             try {
-                // Copies the selected image into permanent app storage.
                 val savedUri = photoStorageManager.saveImage(uri)
                 onPhotoImported(savedUri)
             } catch (exception: Exception) {
@@ -82,7 +84,19 @@ fun ActiveSessionContent(
         }
     }
 
-    // Displays the available options when the user taps the gallery's plus button.
+    DisposableEffect(selectedDestination, isDungeonMaster) {
+        if (
+            selectedDestination == ActiveSessionDestination.DICE &&
+            !isDungeonMaster
+        ) {
+            onDispose {
+                diceRollViewModel.resetForSessionEntry()
+            }
+        } else {
+            onDispose {}
+        }
+    }
+
     if (showAddPhotoOptions) {
         AlertDialog(
             onDismissRequest = {
@@ -107,7 +121,6 @@ fun ActiveSessionContent(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
 
-                    // Opens the device's photo picker.
                     PhotoOption(
                         symbol = "▧",
                         title = "Import Photo",
@@ -123,7 +136,6 @@ fun ActiveSessionContent(
                         }
                     )
 
-                    // Opens the camera screen.
                     PhotoOption(
                         symbol = "◉",
                         title = "Take Photo",
@@ -165,6 +177,12 @@ fun ActiveSessionContent(
             ActiveSessionStatus(
                 message = "Campaign member not found",
                 description = "Select a valid campaign profile to continue."
+            )
+        }
+
+        selectedDestination == ActiveSessionDestination.DICE && !isDungeonMaster -> {
+            DiceRollScreen(
+                viewModel = diceRollViewModel
             )
         }
 
@@ -211,7 +229,6 @@ private fun PhotoOption(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Provides a coloured background for the option symbol.
             Surface(
                 modifier = Modifier.size(48.dp),
                 shape = CircleShape,

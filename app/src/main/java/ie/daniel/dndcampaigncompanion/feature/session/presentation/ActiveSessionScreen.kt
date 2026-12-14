@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import ie.daniel.dndcampaigncompanion.data.local.entity.CampaignRole
 import ie.daniel.dndcampaigncompanion.data.local.entity.PhotoSource
 import ie.daniel.dndcampaigncompanion.feature.campaign.presentation.CampaignViewModel
+import ie.daniel.dndcampaigncompanion.feature.dice.presentation.DiceRollViewModel
 import ie.daniel.dndcampaigncompanion.feature.session.presentation.components.ActiveSessionContent
 import ie.daniel.dndcampaigncompanion.feature.session.presentation.components.ActiveSessionHeader
 import ie.daniel.dndcampaigncompanion.feature.session.presentation.components.ActiveSessionNavigation
@@ -34,14 +35,13 @@ fun ActiveSessionScreen(
     sessionId: String,
     sessionViewModel: SessionViewModel,
     campaignViewModel: CampaignViewModel,
+    diceRollViewModel: DiceRollViewModel,
     onExitSession: () -> Unit
 ) {
-    // Loads the selected session when the screen is opened.
     LaunchedEffect(sessionId) {
         sessionViewModel.loadSession(sessionId)
     }
 
-    // Observes session, campaign and campaign-member information.
     val sessionState by sessionViewModel.uiState.collectAsState()
     val campaignState by campaignViewModel.uiState.collectAsState()
     val campaignDetailsState by campaignViewModel.detailsUiState.collectAsState()
@@ -49,11 +49,9 @@ fun ActiveSessionScreen(
 
     val session = sessionState.session
 
-    // Determines whether the device is currently in landscape orientation.
     val configuration = LocalConfiguration.current
     val isLandscape = configuration.screenWidthDp > configuration.screenHeightDp
 
-    // Loads campaign members when the session's campaign becomes available.
     LaunchedEffect(session?.campaignId) {
         session?.campaignId?.let { campaignId ->
             campaignViewModel.loadCampaignDetails(campaignId)
@@ -61,29 +59,23 @@ fun ActiveSessionScreen(
         }
     }
 
-    // Tracks the profile selected specifically for this session.
     var selectedSessionProfileId by rememberSaveable(sessionId) {
         mutableStateOf<String?>(null)
     }
 
-    // Initially selects the app's active profile when entering the session.
     LaunchedEffect(sessionId, campaignState.activeProfileId) {
         if (selectedSessionProfileId == null) {
             selectedSessionProfileId = campaignState.activeProfileId
         }
     }
 
-    // Retrieves the currently selected campaign member.
     val selectedSessionMember = campaignDetailsState.members.firstOrNull {
         it.membership.userId == selectedSessionProfileId
     }
 
-    // The selected session profile determines the role.
     val selectedSessionRole = selectedSessionMember?.membership?.role
-
     val isDungeonMaster = selectedSessionRole == CampaignRole.DM
 
-    // Converts campaign members into the simpler data used by the profile switcher.
     val sessionProfiles = campaignDetailsState.members.map { member ->
         SessionProfileOption(
             userId = member.membership.userId,
@@ -93,12 +85,10 @@ fun ActiveSessionScreen(
         )
     }
 
-    // Maps campaign member IDs to usernames for displaying photo uploaders.
     val uploaderUsernames = campaignDetailsState.members.associate { member ->
         member.membership.userId to (member.profile?.username ?: "Unknown User")
     }
 
-    // Defines destinations based on the currently selected profile's role.
     val destinations = when (selectedSessionRole) {
         CampaignRole.DM -> listOf(
             ActiveSessionDestination.SESSION,
@@ -118,22 +108,18 @@ fun ActiveSessionScreen(
         null -> emptyList()
     }
 
-    // Tracks the currently selected destination and preserves it during rotation.
     var selectedDestination by rememberSaveable(sessionId) {
         mutableStateOf(ActiveSessionDestination.CHARACTER)
     }
 
-    // Remembers which profile last triggered a navigation reset.
     var lastHandledProfileId by rememberSaveable(sessionId) {
         mutableStateOf<String?>(null)
     }
 
-    // Tracks whether the full-screen camera is currently open.
     var showCamera by rememberSaveable(sessionId) {
         mutableStateOf(false)
     }
 
-    // Resets the destination only when the selected profile actually changes.
     LaunchedEffect(selectedSessionProfileId, selectedSessionRole) {
         if (
             selectedSessionProfileId != null &&
@@ -149,7 +135,14 @@ fun ActiveSessionScreen(
         }
     }
 
-    // Displays the camera separately from the normal session interface.
+    // Reset the Dice Roller's current screen whenever the Dice destination
+    // becomes selected. The ViewModel preserves dice, modifier and history.
+    LaunchedEffect(selectedDestination) {
+        if (selectedDestination == ActiveSessionDestination.DICE) {
+            diceRollViewModel.resetForSessionEntry()
+        }
+    }
+
     if (showCamera) {
         CampaignCameraScreen(
             onPhotoCaptured = { uri ->
@@ -209,8 +202,6 @@ fun ActiveSessionScreen(
                         vertical = if (isLandscape) 0.dp else 2.dp
                     )
             ) {
-                // Shared session header.
-                // This remains visible regardless of the selected destination.
                 ActiveSessionHeader(
                     sessionTitle = session?.title ?: "Active Session",
                     selectedSessionRole = selectedSessionRole,
@@ -223,7 +214,6 @@ fun ActiveSessionScreen(
                     onExitSession = onExitSession
                 )
 
-                // Gives the selected destination the remaining available screen height.
                 Box(
                     modifier = Modifier
                         .weight(1f)
@@ -240,6 +230,7 @@ fun ActiveSessionScreen(
                         uploaderUsernames = uploaderUsernames,
                         photosLoading = campaignPhotosState.isLoading,
                         photoErrorMessage = campaignPhotosState.errorMessage,
+                        diceRollViewModel = diceRollViewModel,
                         onPhotoCaptured = { uri ->
                             selectedSessionMember?.membership?.userId?.let { userId ->
                                 sessionViewModel.recordSessionPhoto(
