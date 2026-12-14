@@ -37,6 +37,8 @@ import ie.daniel.dndcampaigncompanion.data.local.entity.CampaignPhotoEntity
 import ie.daniel.dndcampaigncompanion.feature.dice.presentation.DiceRollScreen
 import ie.daniel.dndcampaigncompanion.feature.dice.presentation.DiceRollViewModel
 import ie.daniel.dndcampaigncompanion.feature.session.presentation.ActiveSessionDestination
+import ie.daniel.dndcampaigncompanion.feature.session.presentation.JournalScreen
+import ie.daniel.dndcampaigncompanion.feature.session.presentation.JournalViewModel
 
 @Composable
 fun ActiveSessionContent(
@@ -51,6 +53,7 @@ fun ActiveSessionContent(
     photosLoading: Boolean,
     photoErrorMessage: String?,
     diceRollViewModel: DiceRollViewModel,
+    journalViewModel: JournalViewModel,
     onPhotoCaptured: (Uri) -> Unit,
     onPhotoImported: (Uri) -> Unit,
     onDeletePhoto: (String) -> Unit,
@@ -183,6 +186,13 @@ fun ActiveSessionContent(
         selectedDestination == ActiveSessionDestination.DICE && !isDungeonMaster -> {
             DiceRollScreen(
                 viewModel = diceRollViewModel
+            )
+        }
+
+        selectedDestination == ActiveSessionDestination.JOURNAL && !isDungeonMaster -> {
+            JournalScreen(
+                viewModel = journalViewModel,
+                modifier = Modifier.fillMaxSize()
             )
         }
 

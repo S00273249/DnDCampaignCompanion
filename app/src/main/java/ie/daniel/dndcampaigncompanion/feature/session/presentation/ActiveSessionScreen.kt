@@ -19,7 +19,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import ie.daniel.dndcampaigncompanion.DndCampaignApplication
 import ie.daniel.dndcampaigncompanion.data.local.entity.CampaignRole
 import ie.daniel.dndcampaigncompanion.data.local.entity.PhotoSource
 import ie.daniel.dndcampaigncompanion.feature.campaign.presentation.CampaignViewModel
@@ -38,6 +41,16 @@ fun ActiveSessionScreen(
     diceRollViewModel: DiceRollViewModel,
     onExitSession: () -> Unit
 ) {
+    val context = LocalContext.current
+    val appContainer =
+        (context.applicationContext as DndCampaignApplication).appContainer
+
+    val journalViewModel: JournalViewModel = viewModel(
+        factory = JournalViewModelFactory(
+            sessionNoteRepository = appContainer.sessionNoteRepository
+        )
+    )
+
     LaunchedEffect(sessionId) {
         sessionViewModel.loadSession(sessionId)
     }
@@ -66,6 +79,17 @@ fun ActiveSessionScreen(
     LaunchedEffect(sessionId, campaignState.activeProfileId) {
         if (selectedSessionProfileId == null) {
             selectedSessionProfileId = campaignState.activeProfileId
+        }
+    }
+
+    // Loads the private journal notes belonging to the currently selected
+    // session profile. Changing profiles automatically loads their own notes.
+    LaunchedEffect(sessionId, selectedSessionProfileId) {
+        selectedSessionProfileId?.let { userId ->
+            journalViewModel.loadNotes(
+                sessionId = sessionId,
+                userId = userId
+            )
         }
     }
 
@@ -231,6 +255,7 @@ fun ActiveSessionScreen(
                         photosLoading = campaignPhotosState.isLoading,
                         photoErrorMessage = campaignPhotosState.errorMessage,
                         diceRollViewModel = diceRollViewModel,
+                        journalViewModel = journalViewModel,
                         onPhotoCaptured = { uri ->
                             selectedSessionMember?.membership?.userId?.let { userId ->
                                 sessionViewModel.recordSessionPhoto(
