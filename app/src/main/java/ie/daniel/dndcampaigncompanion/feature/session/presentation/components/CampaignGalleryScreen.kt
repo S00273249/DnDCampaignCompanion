@@ -1,4 +1,3 @@
-
 package ie.daniel.dndcampaigncompanion.feature.session.presentation.components
 
 import androidx.compose.foundation.clickable
@@ -9,11 +8,13 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -21,6 +22,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -30,8 +32,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
@@ -40,6 +44,7 @@ import ie.daniel.dndcampaigncompanion.data.local.entity.CampaignPhotoEntity
 @Composable
 fun CampaignGalleryScreen(
     photos: List<CampaignPhotoEntity>,
+    uploaderUsernames: Map<String, String>,
     isLoading: Boolean,
     errorMessage: String?,
     currentUserId: String,
@@ -145,54 +150,84 @@ fun CampaignGalleryScreen(
     }
 
     selectedPhoto?.let { photo ->
+        val uploaderName = uploaderUsernames[photo.uploadedByUserId]
+            ?: "Unknown User"
+
         AlertDialog(
             onDismissRequest = {
                 selectedPhoto = null
             },
+            containerColor = MaterialTheme.colorScheme.surface,
+            shape = RoundedCornerShape(28.dp),
             title = {
-                Text(
-                    text = photo.caption?.takeIf { it.isNotBlank() }
-                        ?: "Campaign Photo"
-                )
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = photo.caption?.takeIf { it.isNotBlank() }
+                            ?: "Campaign Photo",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+
+                    Text(
+                        text = "Photo details",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             },
             text = {
                 Column(
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    // Displays the full photo without forcing a fixed aspect ratio.
+                    // Displays the image with rounded corners without cropping it.
                     AsyncImage(
                         model = photo.imageUri,
                         contentDescription = photo.caption
                             ?: "Campaign photo",
                         modifier = Modifier
                             .fillMaxWidth()
-                            .wrapContentHeight(),
+                            .heightIn(max = 360.dp)
+                            .clip(RoundedCornerShape(18.dp)),
                         contentScale = ContentScale.Fit
                     )
 
-                    Text(
-                        text = "Campaign: ${photo.campaignName}",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
+                    // Groups the photo information into a separate surface.
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            PhotoDetail(
+                                label = "Campaign",
+                                value = photo.campaignName
+                            )
 
-                    photo.sessionName?.let { sessionName ->
-                        Text(
-                            text = "Session: $sessionName",
-                            style = MaterialTheme.typography.bodyMedium
-                        )
+                            photo.sessionName?.let { sessionName ->
+                                PhotoDetail(
+                                    label = "Session",
+                                    value = sessionName
+                                )
+                            }
+
+                            if (!photo.caption.isNullOrBlank()) {
+                                PhotoDetail(
+                                    label = "Caption",
+                                    value = photo.caption
+                                )
+                            }
+
+                            PhotoDetail(
+                                label = "Uploaded by",
+                                value = uploaderName
+                            )
+                        }
                     }
-
-                    if (!photo.caption.isNullOrBlank()) {
-                        Text(
-                            text = photo.caption,
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    }
-
-                    Text(
-                        text = "Uploaded by: ${photo.uploadedByUserId}",
-                        style = MaterialTheme.typography.bodySmall
-                    )
                 }
             },
             confirmButton = {
@@ -252,6 +287,29 @@ fun CampaignGalleryScreen(
                     Text("Cancel")
                 }
             }
+        )
+    }
+}
+
+@Composable
+private fun PhotoDetail(
+    label: String,
+    value: String
+) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(3.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface
         )
     }
 }

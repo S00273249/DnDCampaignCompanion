@@ -44,6 +44,7 @@ fun ActiveSessionContent(
     isDungeonMaster: Boolean,
     currentUserId: String,
     campaignPhotos: List<CampaignPhotoEntity>,
+    uploaderUsernames: Map<String, String>,
     photosLoading: Boolean,
     photoErrorMessage: String?,
     onPhotoCaptured: (Uri) -> Unit,
@@ -170,6 +171,7 @@ fun ActiveSessionContent(
         selectedDestination == ActiveSessionDestination.GALLERY -> {
             CampaignGalleryScreen(
                 photos = campaignPhotos,
+                uploaderUsernames = uploaderUsernames,
                 isLoading = photosLoading,
                 errorMessage = photoErrorMessage,
                 currentUserId = currentUserId,

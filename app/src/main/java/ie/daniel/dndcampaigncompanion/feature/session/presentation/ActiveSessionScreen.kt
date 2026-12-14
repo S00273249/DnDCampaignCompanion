@@ -93,6 +93,11 @@ fun ActiveSessionScreen(
         )
     }
 
+    // Maps campaign member IDs to usernames for displaying photo uploaders.
+    val uploaderUsernames = campaignDetailsState.members.associate { member ->
+        member.membership.userId to (member.profile?.username ?: "Unknown User")
+    }
+
     // Defines destinations based on the currently selected profile's role.
     val destinations = when (selectedSessionRole) {
         CampaignRole.DM -> listOf(
@@ -232,6 +237,7 @@ fun ActiveSessionScreen(
                         isDungeonMaster = isDungeonMaster,
                         currentUserId = selectedSessionMember?.membership?.userId.orEmpty(),
                         campaignPhotos = campaignPhotosState.photos,
+                        uploaderUsernames = uploaderUsernames,
                         photosLoading = campaignPhotosState.isLoading,
                         photoErrorMessage = campaignPhotosState.errorMessage,
                         onPhotoCaptured = { uri ->
