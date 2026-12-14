@@ -3,6 +3,7 @@ package ie.daniel.dndcampaigncompanion.data
 import android.content.Context
 import ie.daniel.dndcampaigncompanion.data.local.ActiveProfileDataStore
 import ie.daniel.dndcampaigncompanion.data.local.DatabaseProvider
+import ie.daniel.dndcampaigncompanion.data.local.PhotoStorageManager
 import ie.daniel.dndcampaigncompanion.data.repository.CampaignCharacterRepository
 import ie.daniel.dndcampaigncompanion.data.repository.CampaignMembershipRepository
 import ie.daniel.dndcampaigncompanion.data.repository.CampaignPhotoRepository
@@ -31,6 +32,9 @@ class AppContainer(context: Context) {
     // Provides access to the ID of the currently selected user profile.
     // This information is stored using Preferences DataStore.
     val activeProfileDataStore = ActiveProfileDataStore(context)
+
+    // Handles storing and deleting campaign photo files on the device.
+    val photoStorageManager = PhotoStorageManager(context)
 
     // Handles creating, retrieving, updating and deleting user profiles.
     val userProfileRepository = UserProfileRepository(
@@ -72,8 +76,11 @@ class AppContainer(context: Context) {
 
     // Handles campaign photo uploads, captions and deletion.
     // The membership DAO is also provided for checking user permissions.
+    // Campaign and session DAOs allow the repository to store historical names.
     val campaignPhotoRepository = CampaignPhotoRepository(
         database.campaignPhotoDao(),
-        database.campaignMembershipDao()
+        database.campaignMembershipDao(),
+        database.campaignDao(),
+        database.sessionDao()
     )
 }

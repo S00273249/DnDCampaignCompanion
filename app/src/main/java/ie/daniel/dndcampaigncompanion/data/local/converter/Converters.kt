@@ -4,6 +4,7 @@ import androidx.room.TypeConverter
 import ie.daniel.dndcampaigncompanion.data.local.entity.CampaignRole
 import ie.daniel.dndcampaigncompanion.data.local.entity.CampaignStatus
 import ie.daniel.dndcampaigncompanion.data.local.entity.SessionStatus
+import ie.daniel.dndcampaigncompanion.data.local.entity.PhotoSource
 
 /**
  * Converts enum values into Strings so they can be stored in the Room database.
@@ -54,5 +55,19 @@ class Converters {
     @TypeConverter
     fun toSessionStatus(value: String): SessionStatus {
         return SessionStatus.valueOf(value)
+    }
+
+    // Converts a PhotoSource enum into its name so it can be stored as a String.
+    // For example, PhotoSource.CAMERA becomes "CAMERA".
+    @TypeConverter
+    fun fromPhotoSource(value: PhotoSource): String {
+        return value.name
+    }
+
+    // Converts the stored String back into its matching PhotoSource enum.
+    // The String must match one of the names defined in PhotoSource.
+    @TypeConverter
+    fun toPhotoSource(value: String): PhotoSource {
+        return PhotoSource.valueOf(value)
     }
 }

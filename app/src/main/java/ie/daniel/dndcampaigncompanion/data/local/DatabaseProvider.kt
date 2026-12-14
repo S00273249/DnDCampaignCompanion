@@ -38,11 +38,14 @@ object DatabaseProvider {
                 // Name of the database file stored on the device.
                 "dnd_campaign_companion_database"
 
-            ).build().also { database ->
+            )
+                // Registers the migration so existing databases can upgrade safely.
+                .addMigrations(AppDatabase.MIGRATION_1_2)
+                .build().also { database ->
 
-                // Saves the newly created database instance so it can be reused.
-                INSTANCE = database
-            }
+                    // Saves the newly created database instance so it can be reused.
+                    INSTANCE = database
+                }
         }
     }
 }

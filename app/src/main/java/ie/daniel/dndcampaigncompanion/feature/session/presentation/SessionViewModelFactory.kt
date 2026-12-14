@@ -3,6 +3,8 @@ package ie.daniel.dndcampaigncompanion.feature.session.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import ie.daniel.dndcampaigncompanion.data.local.ActiveProfileDataStore
+import ie.daniel.dndcampaigncompanion.data.local.PhotoStorageManager
+import ie.daniel.dndcampaigncompanion.data.repository.CampaignPhotoRepository
 import ie.daniel.dndcampaigncompanion.data.repository.SessionRepository
 
 /**
@@ -13,7 +15,9 @@ import ie.daniel.dndcampaigncompanion.data.repository.SessionRepository
  */
 class SessionViewModelFactory(
     private val sessionRepository: SessionRepository,
-    private val activeProfileDataStore: ActiveProfileDataStore
+    private val activeProfileDataStore: ActiveProfileDataStore,
+    private val campaignPhotoRepository: CampaignPhotoRepository,
+    private val photoStorageManager: PhotoStorageManager
 ) : ViewModelProvider.Factory {
 
     // Called by ViewModelProvider when a ViewModel instance is requested.
@@ -31,7 +35,9 @@ class SessionViewModelFactory(
             @Suppress("UNCHECKED_CAST")
             return SessionViewModel(
                 sessionRepository = sessionRepository,
-                activeProfileDataStore = activeProfileDataStore
+                activeProfileDataStore = activeProfileDataStore,
+                campaignPhotoRepository = campaignPhotoRepository,
+                photoStorageManager = photoStorageManager
             ) as T
         }
 

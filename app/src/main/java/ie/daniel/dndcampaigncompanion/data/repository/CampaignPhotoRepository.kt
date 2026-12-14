@@ -2,8 +2,11 @@ package ie.daniel.dndcampaigncompanion.data.repository
 
 import ie.daniel.dndcampaigncompanion.data.local.dao.CampaignPhotoDao
 import ie.daniel.dndcampaigncompanion.data.local.dao.CampaignMembershipDao
+import ie.daniel.dndcampaigncompanion.data.local.dao.CampaignDao
+import ie.daniel.dndcampaigncompanion.data.local.dao.SessionDao
 import ie.daniel.dndcampaigncompanion.data.local.entity.CampaignPhotoEntity
 import ie.daniel.dndcampaigncompanion.data.local.entity.CampaignRole
+import ie.daniel.dndcampaigncompanion.data.local.entity.PhotoSource
 import kotlinx.coroutines.flow.Flow
 import java.util.UUID
 
@@ -16,7 +19,9 @@ import java.util.UUID
  */
 class CampaignPhotoRepository(
     private val campaignPhotoDao: CampaignPhotoDao,
-    private val membershipDao: CampaignMembershipDao
+    private val membershipDao: CampaignMembershipDao,
+    private val campaignDao: CampaignDao,
+    private val sessionDao: SessionDao
 ) {
 
     // Retrieves all photos belonging to a campaign.
@@ -38,6 +43,14 @@ class CampaignPhotoRepository(
         )
     }
 
+    // Retrieves photos associated with a specific session.
+    // The Flow allows the UI to receive updates when session photos are added or removed.
+    fun getSessionPhotos(
+        sessionId: String
+    ): Flow<List<CampaignPhotoEntity>> {
+        return campaignPhotoDao.getSessionPhotos(sessionId)
+    }
+
     // Retrieves a photo using its unique ID.
     // Returns null if no matching photo exists.
     suspend fun getPhotoById(photoId: String): CampaignPhotoEntity? {
@@ -49,7 +62,9 @@ class CampaignPhotoRepository(
         campaignId: String,
         userId: String,
         imageUri: String,
-        caption: String? = null
+        caption: String? = null,
+        sessionId: String? = null,
+        source: PhotoSource
     ): CampaignPhotoEntity {
 
         // Makes sure an image URI has been provided.
@@ -63,10 +78,29 @@ class CampaignPhotoRepository(
             "You must be an active campaign member to upload photos."
         }
 
+        // Retrieves the campaign so its name can be stored with the photo.
+        val campaign = campaignDao.getCampaignById(campaignId)
+            ?: throw IllegalArgumentException("Campaign not found.")
+
+        // Retrieves the session if one was provided.
+        // Makes sure the session belongs to the selected campaign.
+        val session = sessionId?.let { id ->
+            sessionDao.getSessionById(id)
+                ?.also {
+                    require(it.campaignId == campaignId) {
+                        "The session does not belong to this campaign."
+                    }
+                }
+                ?: throw IllegalArgumentException("Session not found.")
+        }
+
         // Creates a new photo record with a unique ID and the uploader's details.
         val photo = CampaignPhotoEntity(
             id = UUID.randomUUID().toString(),
             campaignId = campaignId,
+            campaignName = campaign.name,
+            sessionId = session?.id,
+            sessionName = session?.title,
             uploadedByUserId = userId,
             imageUri = imageUri,
 
@@ -75,7 +109,8 @@ class CampaignPhotoRepository(
             caption = caption?.trim()?.takeIf { it.isNotEmpty() },
 
             // Records when the photo was uploaded.
-            capturedAt = System.currentTimeMillis()
+            capturedAt = System.currentTimeMillis(),
+            source = source
         )
 
         // Saves the photo record in the database.

@@ -60,6 +60,19 @@ interface CampaignPhotoDao {
         userId: String
     ): Flow<List<CampaignPhotoEntity>>
 
+    // Retrieves all photos associated with a specific session.
+    // The session ID is used to find matching photos.
+    // The most recently captured photos appear first.
+    // Flow allows the UI to receive updates when session photos are added or removed.
+    @Query("""
+        SELECT * FROM campaign_photos
+        WHERE sessionId = :sessionId
+        ORDER BY capturedAt DESC
+    """)
+    fun getSessionPhotos(
+        sessionId: String
+    ): Flow<List<CampaignPhotoEntity>>
+
     // Deletes a photo only if it belongs to the specified user.
     // Both the photo ID and uploader's user ID must match for the deletion to happen.
     // Returns the number of rows deleted, which will be 1 if successful or 0 if not.

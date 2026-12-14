@@ -1,56 +1,34 @@
 package ie.daniel.dndcampaigncompanion.feature.session.presentation
 
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.runtime.collectAsState
 import ie.daniel.dndcampaigncompanion.data.local.entity.CampaignRole
+import ie.daniel.dndcampaigncompanion.data.local.entity.PhotoSource
 import ie.daniel.dndcampaigncompanion.feature.campaign.presentation.CampaignViewModel
+import ie.daniel.dndcampaigncompanion.feature.session.presentation.components.ActiveSessionContent
+import ie.daniel.dndcampaigncompanion.feature.session.presentation.components.ActiveSessionHeader
+import ie.daniel.dndcampaigncompanion.feature.session.presentation.components.ActiveSessionNavigation
+import ie.daniel.dndcampaigncompanion.feature.session.presentation.components.CampaignCameraScreen
+import ie.daniel.dndcampaigncompanion.feature.session.presentation.components.SessionProfileOption
 
-/**
- * Represents the different destinations available during an active session.
- */
-private enum class ActiveSessionDestination(
-    val label: String,
-    val icon: String
-) {
-    // Player destinations
-    CHARACTER("Character", "👤"),
-    NOTES("Notes", "📝"),
-    DICE("Dice", "🎲"),
-    GALLERY("Camera & Gallery", "🖼️"),
-
-    // Dungeon Master destinations
-    SESSION("Session", "🗺️"),
-    PARTY("Party", "👥"),
-    TOOLS("Tools", "🎲"),
-    DM_GALLERY("Gallery", "🖼️")
-}
-
-/**
- * Displays the active-session environment.
- *
- * The available destinations depend on the active profile's
- * membership role in the campaign associated with the session.
- */
 @Composable
 fun ActiveSessionScreen(
     sessionId: String,
@@ -63,174 +41,237 @@ fun ActiveSessionScreen(
         sessionViewModel.loadSession(sessionId)
     }
 
-    // Observes the selected session and campaign memberships.
+    // Observes session, campaign and campaign-member information.
     val sessionState by sessionViewModel.uiState.collectAsState()
     val campaignState by campaignViewModel.uiState.collectAsState()
+    val campaignDetailsState by campaignViewModel.detailsUiState.collectAsState()
+    val campaignPhotosState by sessionViewModel.campaignPhotosUiState.collectAsState()
 
     val session = sessionState.session
 
-    // Determines the active user's role in the session's campaign.
-    val campaignMembership = session?.let { currentSession ->
-        campaignState.campaigns.firstOrNull {
-            it.campaign.id == currentSession.campaignId
-        }?.membership
+    // Determines whether the device is currently in landscape orientation.
+    val configuration = LocalConfiguration.current
+    val isLandscape = configuration.screenWidthDp > configuration.screenHeightDp
+
+    // Loads campaign members when the session's campaign becomes available.
+    LaunchedEffect(session?.campaignId) {
+        session?.campaignId?.let { campaignId ->
+            campaignViewModel.loadCampaignDetails(campaignId)
+            sessionViewModel.loadCampaignPhotos(campaignId)
+        }
     }
 
-    val isDungeonMaster = campaignMembership?.role == CampaignRole.DM
-    val isPlayer = campaignMembership?.role == CampaignRole.PLAYER
+    // Tracks the profile selected specifically for this session.
+    var selectedSessionProfileId by rememberSaveable(sessionId) {
+        mutableStateOf<String?>(null)
+    }
 
-    // Defines the destinations available to each role.
-    val destinations = when {
-        isDungeonMaster -> listOf(
+    // Initially selects the app's active profile when entering the session.
+    LaunchedEffect(sessionId, campaignState.activeProfileId) {
+        if (selectedSessionProfileId == null) {
+            selectedSessionProfileId = campaignState.activeProfileId
+        }
+    }
+
+    // Retrieves the currently selected campaign member.
+    val selectedSessionMember = campaignDetailsState.members.firstOrNull {
+        it.membership.userId == selectedSessionProfileId
+    }
+
+    // The selected session profile determines the role.
+    val selectedSessionRole = selectedSessionMember?.membership?.role
+
+    val isDungeonMaster = selectedSessionRole == CampaignRole.DM
+
+    // Converts campaign members into the simpler data used by the profile switcher.
+    val sessionProfiles = campaignDetailsState.members.map { member ->
+        SessionProfileOption(
+            userId = member.membership.userId,
+            username = member.profile?.username ?: "Unknown Profile",
+            characterName = member.character?.name,
+            role = member.membership.role
+        )
+    }
+
+    // Defines destinations based on the currently selected profile's role.
+    val destinations = when (selectedSessionRole) {
+        CampaignRole.DM -> listOf(
             ActiveSessionDestination.SESSION,
             ActiveSessionDestination.PARTY,
-            ActiveSessionDestination.NOTES,
+            ActiveSessionDestination.JOURNAL,
             ActiveSessionDestination.TOOLS,
-            ActiveSessionDestination.DM_GALLERY
+            ActiveSessionDestination.GALLERY
         )
 
-        isPlayer -> listOf(
+        CampaignRole.PLAYER -> listOf(
             ActiveSessionDestination.CHARACTER,
-            ActiveSessionDestination.NOTES,
+            ActiveSessionDestination.JOURNAL,
             ActiveSessionDestination.DICE,
             ActiveSessionDestination.GALLERY
         )
 
-        else -> emptyList()
+        null -> emptyList()
     }
 
-    // Tracks the currently selected destination.
-    var selectedDestination by remember(sessionId) {
+    // Tracks the currently selected destination and preserves it during rotation.
+    var selectedDestination by rememberSaveable(sessionId) {
         mutableStateOf(ActiveSessionDestination.CHARACTER)
     }
 
-    // Changes the selected destination when the role is resolved.
-    LaunchedEffect(isDungeonMaster, isPlayer) {
-        if (isDungeonMaster) {
-            selectedDestination = ActiveSessionDestination.SESSION
-        } else if (isPlayer) {
-            selectedDestination = ActiveSessionDestination.CHARACTER
+    // Remembers which profile last triggered a navigation reset.
+    var lastHandledProfileId by rememberSaveable(sessionId) {
+        mutableStateOf<String?>(null)
+    }
+
+    // Tracks whether the full-screen camera is currently open.
+    var showCamera by rememberSaveable(sessionId) {
+        mutableStateOf(false)
+    }
+
+    // Resets the destination only when the selected profile actually changes.
+    LaunchedEffect(selectedSessionProfileId, selectedSessionRole) {
+        if (
+            selectedSessionProfileId != null &&
+            selectedSessionRole != null &&
+            lastHandledProfileId != selectedSessionProfileId
+        ) {
+            selectedDestination = when (selectedSessionRole) {
+                CampaignRole.DM -> ActiveSessionDestination.SESSION
+                CampaignRole.PLAYER -> ActiveSessionDestination.CHARACTER
+            }
+
+            lastHandledProfileId = selectedSessionProfileId
         }
     }
 
-    Scaffold(
-        bottomBar = {
-            if (destinations.isNotEmpty()) {
-                NavigationBar {
-                    destinations.forEach { destination ->
-                        NavigationBarItem(
-                            selected = selectedDestination == destination,
-                            onClick = {
-                                selectedDestination = destination
-                            },
-                            icon = {
-                                Text(destination.icon)
-                            },
-                            label = {
-                                Text(destination.label)
-                            }
-                        )
+    // Displays the camera separately from the normal session interface.
+    if (showCamera) {
+        CampaignCameraScreen(
+            onPhotoCaptured = { uri ->
+                selectedSessionMember?.membership?.userId?.let { userId ->
+                    sessionViewModel.recordSessionPhoto(
+                        sessionId = sessionId,
+                        userId = userId,
+                        imageUri = uri,
+                        source = PhotoSource.CAMERA
+                    )
+                }
+
+                showCamera = false
+            },
+            onPhotoImported = { uri ->
+                selectedSessionMember?.membership?.userId?.let { userId ->
+                    sessionViewModel.recordSessionPhoto(
+                        sessionId = sessionId,
+                        userId = userId,
+                        imageUri = uri,
+                        source = PhotoSource.IMPORT
+                    )
+                }
+
+                showCamera = false
+            },
+            onBack = {
+                showCamera = false
+            }
+        )
+    } else {
+        Scaffold(
+            contentWindowInsets = if (isLandscape) {
+                WindowInsets.safeDrawing.only(
+                    WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom
+                )
+            } else {
+                WindowInsets.safeDrawing
+            },
+            bottomBar = {
+                ActiveSessionNavigation(
+                    destinations = destinations,
+                    selectedDestination = selectedDestination,
+                    isDungeonMaster = isDungeonMaster,
+                    onDestinationSelected = { destination ->
+                        selectedDestination = destination
                     }
-                }
+                )
             }
-        }
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .padding(20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            // Provides a way to leave the active session without ending it.
-            TextButton(
-                onClick = onExitSession,
-                modifier = Modifier.align(Alignment.Start)
+        ) { innerPadding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .padding(
+                        horizontal = if (isLandscape) 12.dp else 16.dp,
+                        vertical = if (isLandscape) 0.dp else 2.dp
+                    )
             ) {
-                Text("← Exit Session")
-            }
+                // Shared session header.
+                // This remains visible regardless of the selected destination.
+                ActiveSessionHeader(
+                    sessionTitle = session?.title ?: "Active Session",
+                    selectedSessionRole = selectedSessionRole,
+                    selectedUsername = selectedSessionMember?.profile?.username
+                        ?: "Select Profile",
+                    profiles = sessionProfiles,
+                    onProfileSelected = { profileId ->
+                        selectedSessionProfileId = profileId
+                    },
+                    onExitSession = onExitSession
+                )
 
-            when {
-                sessionState.isLoading || campaignState.isLoading -> {
-                    CircularProgressIndicator()
-                    Text(
-                        text = "Loading session...",
-                        modifier = Modifier.padding(top = 16.dp)
-                    )
-                }
-
-                session == null -> {
-                    Text(
-                        text = "Session not found",
-                        style = MaterialTheme.typography.headlineMedium
-                    )
-                }
-
-                campaignMembership == null -> {
-                    Text(
-                        text = "Campaign membership not found",
-                        style = MaterialTheme.typography.headlineMedium
-                    )
-
-                    Text(
-                        text = "Unable to determine your role in this session.",
-                        modifier = Modifier.padding(top = 12.dp),
-                        textAlign = TextAlign.Center
-                    )
-                }
-
-                else -> {
-                    // Displays the currently selected destination.
-                    Text(
-                        text = selectedDestination.label,
-                        style = MaterialTheme.typography.headlineMedium
-                    )
-
-                    Text(
-                        text = if (isDungeonMaster) {
-                            "Dungeon Master Session"
-                        } else {
-                            "Player Session"
+                // Gives the selected destination the remaining available screen height.
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                ) {
+                    ActiveSessionContent(
+                        isLoading = sessionState.isLoading || campaignDetailsState.isLoading,
+                        sessionExists = session != null,
+                        hasSelectedMember = selectedSessionMember != null,
+                        selectedDestination = selectedDestination,
+                        isDungeonMaster = isDungeonMaster,
+                        currentUserId = selectedSessionMember?.membership?.userId.orEmpty(),
+                        campaignPhotos = campaignPhotosState.photos,
+                        photosLoading = campaignPhotosState.isLoading,
+                        photoErrorMessage = campaignPhotosState.errorMessage,
+                        onPhotoCaptured = { uri ->
+                            selectedSessionMember?.membership?.userId?.let { userId ->
+                                sessionViewModel.recordSessionPhoto(
+                                    sessionId = sessionId,
+                                    userId = userId,
+                                    imageUri = uri,
+                                    source = PhotoSource.CAMERA
+                                )
+                            }
                         },
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(top = 8.dp)
-                    )
-
-                    Text(
-                        text = session.title,
-                        style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier.padding(top = 16.dp),
-                        textAlign = TextAlign.Center
-                    )
-
-                    // Displays temporary content until each feature is implemented.
-                    Text(
-                        text = when (selectedDestination) {
-                            ActiveSessionDestination.CHARACTER ->
-                                "Character information will appear here."
-
-                            ActiveSessionDestination.NOTES ->
-                                "Session notes will appear here."
-
-                            ActiveSessionDestination.DICE,
-                            ActiveSessionDestination.TOOLS ->
-                                "Session tools will appear here."
-
-                            ActiveSessionDestination.GALLERY,
-                            ActiveSessionDestination.DM_GALLERY ->
-                                "Session camera and gallery will appear here."
-
-                            ActiveSessionDestination.SESSION ->
-                                "Session overview and controls will appear here."
-
-                            ActiveSessionDestination.PARTY ->
-                                "Party members and characters will appear here."
+                        onPhotoImported = { uri ->
+                            selectedSessionMember?.membership?.userId?.let { userId ->
+                                sessionViewModel.recordSessionPhoto(
+                                    sessionId = sessionId,
+                                    userId = userId,
+                                    imageUri = uri,
+                                    source = PhotoSource.IMPORT
+                                )
+                            }
                         },
-                        modifier = Modifier.padding(top = 24.dp),
-                        textAlign = TextAlign.Center,
-                        style = MaterialTheme.typography.bodyLarge
+                        onDeletePhoto = { photoId ->
+                            selectedSessionMember?.membership?.userId?.let { userId ->
+                                sessionViewModel.deleteCampaignPhoto(
+                                    photoId = photoId,
+                                    userId = userId
+                                )
+                            }
+                        },
+                        onOpenCamera = {
+                            showCamera = true
+                        },
+                        onBack = {
+                            selectedDestination = if (isDungeonMaster) {
+                                ActiveSessionDestination.SESSION
+                            } else {
+                                ActiveSessionDestination.CHARACTER
+                            }
+                        }
                     )
                 }
             }

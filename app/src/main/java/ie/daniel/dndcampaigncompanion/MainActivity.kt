@@ -101,14 +101,18 @@ class MainActivity : ComponentActivity() {
                     )
                 )
 
-                // Creates the session ViewModel and provides access to sessions
-                // and the currently selected user profile.
+                // Creates the session ViewModel and provides access to sessions,
+                // photo storage, campaign photos and the currently selected profile.
                 val sessionViewModel: SessionViewModel = viewModel(
                     factory = SessionViewModelFactory(
                         sessionRepository =
                             appContainer.sessionRepository,
                         activeProfileDataStore =
-                            appContainer.activeProfileDataStore
+                            appContainer.activeProfileDataStore,
+                        campaignPhotoRepository =
+                            appContainer.campaignPhotoRepository,
+                        photoStorageManager =
+                            appContainer.photoStorageManager
                     )
                 )
 
