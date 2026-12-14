@@ -7,11 +7,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
@@ -29,20 +27,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.listSaver
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
-import coil.compose.rememberAsyncImagePainter
 import ie.daniel.dndcampaigncompanion.data.local.entity.CampaignPhotoEntity
 
 @Composable
@@ -62,31 +54,6 @@ fun CampaignGalleryScreen(
 
     var photoToDelete by remember {
         mutableStateOf<CampaignPhotoEntity?>(null)
-    }
-
-    // Stores the actual rendered portrait dimensions for each photo.
-    val imageSizeSaver = remember {
-        listSaver<Map<String, IntSize>, Any>(
-            save = { sizes ->
-                sizes.flatMap { (id, size) ->
-                    listOf(id, size.width, size.height)
-                }
-            },
-            restore = { savedSizes ->
-                savedSizes.chunked(3).associate { values ->
-                    (values[0] as String) to IntSize(
-                        values[1] as Int,
-                        values[2] as Int
-                    )
-                }
-            }
-        )
-    }
-
-    var portraitImageSizes by rememberSaveable(
-        stateSaver = imageSizeSaver
-    ) {
-        mutableStateOf(emptyMap<String, IntSize>())
     }
 
     // Determines the layout based on the device orientation.
@@ -132,10 +99,6 @@ fun CampaignGalleryScreen(
                     errorMessage = errorMessage,
                     onPhotoClick = { selectedPhoto = it },
                     isLandscape = true,
-                    portraitImageSizes = portraitImageSizes,
-                    onPortraitImageMeasured = { photoId, size ->
-                        portraitImageSizes = portraitImageSizes + (photoId to size)
-                    },
                     modifier = Modifier.weight(1f)
                 )
 
@@ -158,10 +121,6 @@ fun CampaignGalleryScreen(
                 errorMessage = errorMessage,
                 onPhotoClick = { selectedPhoto = it },
                 isLandscape = false,
-                portraitImageSizes = portraitImageSizes,
-                onPortraitImageMeasured = { photoId, size ->
-                    portraitImageSizes = portraitImageSizes + (photoId to size)
-                },
                 modifier = Modifier.weight(1f)
             )
 
@@ -304,17 +263,8 @@ private fun CampaignGalleryPhotosContent(
     errorMessage: String?,
     onPhotoClick: (CampaignPhotoEntity) -> Unit,
     isLandscape: Boolean,
-    portraitImageSizes: Map<String, IntSize>,
-    onPortraitImageMeasured: (String, IntSize) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val density = LocalDensity.current
-
-    // Fallback dimensions are used if the gallery opens directly in landscape.
-    val configuration = LocalConfiguration.current
-    val fallbackPortraitImageWidth =
-        (configuration.screenHeightDp.dp - 56.dp) / 2
-
     when {
         isLoading -> {
             Box(
@@ -370,94 +320,33 @@ private fun CampaignGalleryPhotosContent(
                     items = photos,
                     key = { photo -> photo.id }
                 ) { photo ->
-                    if (isLandscape) {
-                        // Uses the dimensions measured when this photo was displayed in portrait.
-                        val originalSize = portraitImageSizes[photo.id]
-
-                        // Scales the original portrait width down by exactly 50%.
-                        val imageWidth = originalSize?.let {
-                            with(density) { (it.width * 0.5f).toDp() }
-                        } ?: (fallbackPortraitImageWidth * 0.5f)
-
-                        // Retains the original aspect ratio, including when no portrait measurement exists.
-                        val painter = rememberAsyncImagePainter(photo.imageUri)
-                        val painterSize = painter.intrinsicSize
-
-                        val aspectRatio = originalSize?.let {
-                            it.width.toFloat() / it.height.toFloat()
-                        } ?: if (
-                            painterSize.width > 0f && painterSize.height > 0f
-                        ) {
-                            painterSize.width / painterSize.height
-                        } else {
-                            1f
-                        }
-
-                        // The clickable container wraps the image without adding a card background.
-                        Box(
-                            modifier = Modifier
-                                .width(imageWidth)
-                                .wrapContentHeight()
-                                .clickable {
-                                    onPhotoClick(photo)
-                                }
-                        ) {
-                            Column {
-                                AsyncImage(
-                                    model = photo.imageUri,
-                                    contentDescription = photo.caption
-                                        ?: "Campaign photo",
-                                    modifier = Modifier
-                                        .width(imageWidth)
-                                        .aspectRatio(aspectRatio),
-                                    contentScale = ContentScale.Fit
-                                )
-
-                                if (!photo.caption.isNullOrBlank()) {
-                                    Text(
-                                        text = photo.caption,
-                                        modifier = Modifier.padding(8.dp),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
+                    // Each photo fills its grid column while retaining its original aspect ratio.
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                onPhotoClick(photo)
                             }
-                        }
-                    } else {
-                        // Preserves the original portrait image sizing and card layout.
-                        Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    onPhotoClick(photo)
-                                }
-                        ) {
-                            Column {
-                                AsyncImage(
-                                    model = photo.imageUri,
-                                    contentDescription = photo.caption
-                                        ?: "Campaign photo",
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .wrapContentHeight()
-                                        .onSizeChanged { size ->
-                                            if (size.width > 0 && size.height > 0) {
-                                                onPortraitImageMeasured(photo.id, size)
-                                            }
-                                        },
-                                    contentScale = ContentScale.Fit
-                                )
+                    ) {
+                        Column {
+                            AsyncImage(
+                                model = photo.imageUri,
+                                contentDescription = photo.caption
+                                    ?: "Campaign photo",
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .wrapContentHeight(),
+                                contentScale = ContentScale.Fit
+                            )
 
-                                if (!photo.caption.isNullOrBlank()) {
-                                    Text(
-                                        text = photo.caption,
-                                        modifier = Modifier.padding(8.dp),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
+                            if (!photo.caption.isNullOrBlank()) {
+                                Text(
+                                    text = photo.caption,
+                                    modifier = Modifier.padding(8.dp),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                         }
                     }
