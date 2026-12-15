@@ -1,0 +1,123 @@
+package ie.daniel.dndcampaigncompanion.data.local.dao
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Update
+import ie.daniel.dndcampaigncompanion.data.local.entity.EncounterCombatantEntity
+import ie.daniel.dndcampaigncompanion.data.local.entity.EncounterEntity
+import kotlinx.coroutines.flow.Flow
+
+/**
+ * Handles database operations for encounters and their combatants.
+ *
+ * This DAO allows encounters to be created, updated and retrieved.
+ * It also provides operations for managing the players and enemies
+ * participating in an encounter.
+ */
+@Dao
+interface EncounterDao {
+
+    // Inserts a new encounter into the database.
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertEncounter(encounter: EncounterEntity)
+
+    // Updates an existing encounter.
+    @Update
+    suspend fun updateEncounter(encounter: EncounterEntity)
+
+    // Retrieves an encounter using its unique ID.
+    // Returns null if no matching encounter is found.
+    @Query("SELECT * FROM encounters WHERE id = :encounterId")
+    suspend fun getEncounterById(encounterId: String): EncounterEntity?
+
+    // Observes an encounter and receives updates whenever it changes.
+    @Query("SELECT * FROM encounters WHERE id = :encounterId")
+    fun observeEncounter(encounterId: String): Flow<EncounterEntity?>
+
+    // Retrieves all encounters belonging to a specific session.
+    // The most recently created encounters appear first.
+    @Query("""
+        SELECT * FROM encounters
+        WHERE sessionId = :sessionId
+        ORDER BY createdAt DESC
+    """)
+    fun getSessionEncounters(
+        sessionId: String
+    ): Flow<List<EncounterEntity>>
+
+    // Retrieves the active encounter for a specific session.
+    // Returns null if the session does not currently have an active encounter.
+    @Query("""
+        SELECT * FROM encounters
+        WHERE sessionId = :sessionId
+        AND isActive = 1
+        ORDER BY createdAt DESC
+        LIMIT 1
+    """)
+    suspend fun getActiveEncounter(
+        sessionId: String
+    ): EncounterEntity?
+
+    // Inserts a new combatant into an encounter.
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertCombatant(combatant: EncounterCombatantEntity)
+
+    // Inserts multiple combatants into an encounter.
+    // This is useful when adding several player characters at once.
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertCombatants(combatants: List<EncounterCombatantEntity>)
+
+    // Updates an existing combatant.
+    // This can be used when their HP, initiative or turn order changes.
+    @Update
+    suspend fun updateCombatant(combatant: EncounterCombatantEntity)
+
+    // Retrieves a combatant using its unique ID.
+    // Returns null if no matching combatant is found.
+    @Query("SELECT * FROM encounter_combatants WHERE id = :combatantId")
+    suspend fun getCombatantById(
+        combatantId: String
+    ): EncounterCombatantEntity?
+
+    // Observes all combatants participating in an encounter.
+    // They are ordered by initiative, with the highest score first.
+    @Query("""
+        SELECT * FROM encounter_combatants
+        WHERE encounterId = :encounterId
+        ORDER BY initiative DESC, turnOrder ASC
+    """)
+    fun getEncounterCombatants(
+        encounterId: String
+    ): Flow<List<EncounterCombatantEntity>>
+
+    // Retrieves a one-time list of combatants in initiative order.
+    @Query("""
+        SELECT * FROM encounter_combatants
+        WHERE encounterId = :encounterId
+        ORDER BY initiative DESC, turnOrder ASC
+    """)
+    suspend fun getEncounterCombatantsOnce(
+        encounterId: String
+    ): List<EncounterCombatantEntity>
+
+    // Removes one combatant from an encounter.
+    @Query("""
+        DELETE FROM encounter_combatants
+        WHERE id = :combatantId
+    """)
+    suspend fun deleteCombatant(
+        combatantId: String
+    )
+
+    // Removes all combatants belonging to an encounter.
+    // The encounter itself is not deleted.
+    @Query("""
+        DELETE FROM encounter_combatants
+        WHERE encounterId = :encounterId
+    """)
+    suspend fun deleteEncounterCombatants(
+        encounterId: String
+    )
+}

@@ -14,6 +14,7 @@ import ie.daniel.dndcampaigncompanion.data.local.dao.CampaignMembershipDao
 import ie.daniel.dndcampaigncompanion.data.local.dao.CampaignPhotoDao
 import ie.daniel.dndcampaigncompanion.data.local.dao.CharacterDao
 import ie.daniel.dndcampaigncompanion.data.local.dao.DiceRollDao
+import ie.daniel.dndcampaigncompanion.data.local.dao.EncounterDao
 import ie.daniel.dndcampaigncompanion.data.local.dao.SessionDao
 import ie.daniel.dndcampaigncompanion.data.local.dao.SessionNoteDao
 import ie.daniel.dndcampaigncompanion.data.local.dao.UserProfileDao
@@ -25,6 +26,8 @@ import ie.daniel.dndcampaigncompanion.data.local.entity.CampaignMembershipEntity
 import ie.daniel.dndcampaigncompanion.data.local.entity.CampaignPhotoEntity
 import ie.daniel.dndcampaigncompanion.data.local.entity.CharacterEntity
 import ie.daniel.dndcampaigncompanion.data.local.entity.DiceRollEntity
+import ie.daniel.dndcampaigncompanion.data.local.entity.EncounterCombatantEntity
+import ie.daniel.dndcampaigncompanion.data.local.entity.EncounterEntity
 import ie.daniel.dndcampaigncompanion.data.local.entity.SessionEntity
 import ie.daniel.dndcampaigncompanion.data.local.entity.SessionNoteEntity
 import ie.daniel.dndcampaigncompanion.data.local.entity.UserProfileEntity
@@ -49,10 +52,12 @@ import ie.daniel.dndcampaigncompanion.data.local.entity.UserProfileEntity
         SessionEntity::class,
         SessionNoteEntity::class,
         DiceRollEntity::class,
-        CampaignPhotoEntity::class
+        CampaignPhotoEntity::class,
+        EncounterEntity::class,
+        EncounterCombatantEntity::class
     ],
-    // Version 4 adds the hitDie column to saved characters.
-    version = 4,
+    // Version 6 adds default ability scores to encounter combatants.
+    version = 6,
 
     // Disables exporting the database schema to a separate file.
     exportSchema = false
@@ -93,6 +98,9 @@ abstract class AppDatabase : RoomDatabase() {
 
     // Provides access to database operations for campaign photos.
     abstract fun campaignPhotoDao(): CampaignPhotoDao
+
+    // Provides access to database operations for encounters and their combatants.
+    abstract fun encounterDao(): EncounterDao
 
     companion object {
 
@@ -269,6 +277,169 @@ abstract class AppDatabase : RoomDatabase() {
                     """
                     ALTER TABLE characters
                     ADD COLUMN hitDie INTEGER NOT NULL DEFAULT 8
+                    """.trimIndent()
+                )
+            }
+        }
+
+        // Migrates the database from version 4 to version 5.
+        // This creates the encounters and encounter combatants tables.
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+
+                // Creates the encounters table.
+                // Each encounter belongs to an existing campaign and session.
+                db.execSQL(
+                    """
+                    CREATE TABLE encounters (
+                        id TEXT NOT NULL,
+                        campaignId TEXT NOT NULL,
+                        sessionId TEXT NOT NULL,
+                        name TEXT NOT NULL,
+                        roundNumber INTEGER NOT NULL,
+                        currentTurnIndex INTEGER NOT NULL,
+                        isActive INTEGER NOT NULL,
+                        createdAt INTEGER NOT NULL,
+                        completedAt INTEGER,
+                        PRIMARY KEY(id),
+                        FOREIGN KEY(campaignId)
+                            REFERENCES campaigns(id)
+                            ON UPDATE NO ACTION
+                            ON DELETE RESTRICT,
+                        FOREIGN KEY(sessionId)
+                            REFERENCES sessions(id)
+                            ON UPDATE NO ACTION
+                            ON DELETE RESTRICT
+                    )
+                    """.trimIndent()
+                )
+
+                // Creates indexes for campaign and session lookups.
+                db.execSQL(
+                    """
+                    CREATE INDEX index_encounters_campaignId
+                    ON encounters(campaignId)
+                    """.trimIndent()
+                )
+
+                db.execSQL(
+                    """
+                    CREATE INDEX index_encounters_sessionId
+                    ON encounters(sessionId)
+                    """.trimIndent()
+                )
+
+                db.execSQL(
+                    """
+                    CREATE INDEX index_encounters_sessionId_isActive
+                    ON encounters(sessionId, isActive)
+                    """.trimIndent()
+                )
+
+                // Creates the encounter combatants table.
+                // Ability scores are nullable to support existing encounter records.
+                db.execSQL(
+                    """
+                    CREATE TABLE encounter_combatants (
+                        id TEXT NOT NULL,
+                        encounterId TEXT NOT NULL,
+                        name TEXT NOT NULL,
+                        combatantType TEXT NOT NULL,
+                        campaignCharacterId TEXT,
+                        currentHp INTEGER NOT NULL,
+                        maxHp INTEGER NOT NULL,
+                        strength INTEGER,
+                        dexterity INTEGER,
+                        constitution INTEGER,
+                        intelligence INTEGER,
+                        wisdom INTEGER,
+                        charisma INTEGER,
+                        initiative INTEGER NOT NULL,
+                        turnOrder INTEGER NOT NULL,
+                        PRIMARY KEY(id),
+                        FOREIGN KEY(encounterId)
+                            REFERENCES encounters(id)
+                            ON UPDATE NO ACTION
+                            ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+
+                // Creates indexes for encounter and campaign character lookups.
+                db.execSQL(
+                    """
+                    CREATE INDEX index_encounter_combatants_encounterId
+                    ON encounter_combatants(encounterId)
+                    """.trimIndent()
+                )
+
+                db.execSQL(
+                    """
+                    CREATE INDEX index_encounter_combatants_campaignCharacterId
+                    ON encounter_combatants(campaignCharacterId)
+                    """.trimIndent()
+                )
+
+                // Helps retrieve combatants in initiative order within an encounter.
+                db.execSQL(
+                    """
+                    CREATE INDEX index_encounter_combatants_encounterId_initiative
+                    ON encounter_combatants(encounterId, initiative)
+                    """.trimIndent()
+                )
+            }
+        }
+
+        // Migrates the database from version 5 to version 6.
+        // This adds the six ability score columns without deleting existing combatants.
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+
+                // Adds Strength. Existing combatants receive a score of 10.
+                db.execSQL(
+                    """
+                    ALTER TABLE encounter_combatants
+                    ADD COLUMN strength INTEGER NOT NULL DEFAULT 10
+                    """.trimIndent()
+                )
+
+                // Adds Dexterity. Existing combatants receive a score of 10.
+                db.execSQL(
+                    """
+                    ALTER TABLE encounter_combatants
+                    ADD COLUMN dexterity INTEGER NOT NULL DEFAULT 10
+                    """.trimIndent()
+                )
+
+                // Adds Constitution. Existing combatants receive a score of 10.
+                db.execSQL(
+                    """
+                    ALTER TABLE encounter_combatants
+                    ADD COLUMN constitution INTEGER NOT NULL DEFAULT 10
+                    """.trimIndent()
+                )
+
+                // Adds Intelligence. Existing combatants receive a score of 10.
+                db.execSQL(
+                    """
+                    ALTER TABLE encounter_combatants
+                    ADD COLUMN intelligence INTEGER NOT NULL DEFAULT 10
+                    """.trimIndent()
+                )
+
+                // Adds Wisdom. Existing combatants receive a score of 10.
+                db.execSQL(
+                    """
+                    ALTER TABLE encounter_combatants
+                    ADD COLUMN wisdom INTEGER NOT NULL DEFAULT 10
+                    """.trimIndent()
+                )
+
+                // Adds Charisma. Existing combatants receive a score of 10.
+                db.execSQL(
+                    """
+                    ALTER TABLE encounter_combatants
+                    ADD COLUMN charisma INTEGER NOT NULL DEFAULT 10
                     """.trimIndent()
                 )
             }

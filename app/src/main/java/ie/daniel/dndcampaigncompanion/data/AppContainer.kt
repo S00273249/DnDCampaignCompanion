@@ -14,6 +14,7 @@ import ie.daniel.dndcampaigncompanion.data.repository.DiceRollRepository
 import ie.daniel.dndcampaigncompanion.data.repository.SessionNoteRepository
 import ie.daniel.dndcampaigncompanion.data.repository.SessionRepository
 import ie.daniel.dndcampaigncompanion.data.repository.UserProfileRepository
+import ie.daniel.dndcampaigncompanion.data.repository.EncounterRepository
 
 /**
  * Provides the application's data-related dependencies.
@@ -93,4 +94,7 @@ class AppContainer(context: Context) {
         database.campaignDao(),
         database.sessionDao()
     )
+
+    // Handles creating and managing encounters and their combatants.
+    val encounterRepository = EncounterRepository(database)
 }

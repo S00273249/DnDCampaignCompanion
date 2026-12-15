@@ -43,11 +43,14 @@ interface DiceRollDao {
 
     // Retrieves dice rolls made by a specific user within a campaign.
     // Both the campaign ID and user ID must match.
+    // Encounter rolls are excluded because they belong to the encounter history,
+    // rather than the user's personal roll history.
     // The most recent rolls appear first.
     @Query("""
         SELECT * FROM dice_rolls
         WHERE campaignId = :campaignId
         AND userId = :userId
+        AND encounterId IS NULL
         ORDER BY rolledAt DESC
     """)
     fun getUserDiceRolls(
@@ -92,4 +95,30 @@ interface DiceRollDao {
     suspend fun getCampaignDiceRollCount(
         campaignId: String
     ): Int
+
+    // Retrieves all dice rolls belonging to a specific encounter.
+    // Results are ordered with the newest rolls first.
+    // The encounter tracker can use this to build its combined roll history.
+    @Query("""
+        SELECT * FROM dice_rolls
+        WHERE encounterId = :encounterId
+        ORDER BY rolledAt DESC
+    """)
+    fun getEncounterDiceRolls(
+        encounterId: String
+    ): Flow<List<DiceRollEntity>>
+
+    // Retrieves encounter rolls for one specific player or enemy.
+    // This is used by the Dice Roller Results screen when rolling for a combatant.
+    // Only that combatant's encounter history is returned.
+    @Query("""
+        SELECT * FROM dice_rolls
+        WHERE encounterId = :encounterId
+        AND combatantId = :combatantId
+        ORDER BY rolledAt DESC
+    """)
+    fun getCombatantEncounterDiceRolls(
+        encounterId: String,
+        combatantId: String
+    ): Flow<List<DiceRollEntity>>
 }

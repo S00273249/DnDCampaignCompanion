@@ -2,8 +2,8 @@ package ie.daniel.dndcampaigncompanion.data.repository
 
 import androidx.room.withTransaction
 import ie.daniel.dndcampaigncompanion.data.local.AppDatabase
-import ie.daniel.dndcampaigncompanion.data.local.entity.DiceRollEntity
 import ie.daniel.dndcampaigncompanion.data.local.entity.CampaignStatus
+import ie.daniel.dndcampaigncompanion.data.local.entity.DiceRollEntity
 import kotlinx.coroutines.flow.Flow
 import java.util.UUID
 
@@ -33,6 +33,7 @@ class DiceRollRepository(
     }
 
     // Observes dice rolls made by a specific user within a campaign.
+    // Encounter rolls are excluded so they do not appear in personal roll history.
     fun getUserDiceRolls(
         campaignId: String,
         userId: String
@@ -63,6 +64,26 @@ class DiceRollRepository(
         return diceRollDao.getRecentDiceRolls(campaignId, limit)
     }
 
+    // Observes all dice rolls belonging to a specific encounter.
+    // The newest rolls appear first.
+    fun getEncounterDiceRolls(
+        encounterId: String
+    ): Flow<List<DiceRollEntity>> {
+        return diceRollDao.getEncounterDiceRolls(encounterId)
+    }
+
+    // Observes dice rolls belonging to one specific player or enemy.
+    // This is used by the Dice Roller Results screen during an encounter.
+    fun getCombatantEncounterDiceRolls(
+        encounterId: String,
+        combatantId: String
+    ): Flow<List<DiceRollEntity>> {
+        return diceRollDao.getCombatantEncounterDiceRolls(
+            encounterId,
+            combatantId
+        )
+    }
+
     // Saves the result of a die roll to the database.
     suspend fun saveDiceRoll(
         campaignId: String,
@@ -72,7 +93,12 @@ class DiceRollRepository(
         modifier: Int,
         subtotal: Int,
         total: Int,
-        description: String? = null
+        description: String? = null,
+        encounterId: String? = null,
+        combatantId: String? = null,
+        combatantName: String? = null,
+        rollPurpose: String? = null,
+        roundNumber: Int? = null
     ): DiceRollEntity {
 
         // Makes sure the selected dice information has been provided.
@@ -86,6 +112,35 @@ class DiceRollRepository(
         // These results are also stored as a JSON string.
         require(individualResultsJson.isNotBlank()) {
             "Individual dice results cannot be empty."
+        }
+
+        // Encounter rolls must include the combatant they were made for.
+        // This keeps the encounter history associated with the correct player or enemy.
+        if (encounterId != null) {
+            require(!combatantId.isNullOrBlank()) {
+                "An encounter roll must have a combatant ID."
+            }
+
+            require(!combatantName.isNullOrBlank()) {
+                "An encounter roll must have a combatant name."
+            }
+
+            require(!rollPurpose.isNullOrBlank()) {
+                "An encounter roll must have a purpose."
+            }
+
+            require(roundNumber != null && roundNumber > 0) {
+                "An encounter roll must have a valid round number."
+            }
+        }
+
+        // Encounter-specific information cannot be supplied without an encounter ID.
+        require(
+            encounterId != null ||
+                    (combatantId == null && combatantName == null &&
+                            rollPurpose == null && roundNumber == null)
+        ) {
+            "Encounter information requires an encounter ID."
         }
 
         // A transaction ensures that the checks and insertion happen together.
@@ -129,7 +184,16 @@ class DiceRollRepository(
                 description = description?.trim()?.takeIf { it.isNotEmpty() },
 
                 // Records when the dice roll was made.
-                rolledAt = System.currentTimeMillis()
+                rolledAt = System.currentTimeMillis(),
+
+                // Encounter information remains null for normal dice rolls.
+                // When rolling during an encounter, these fields identify the encounter
+                // and the player or enemy the roll belongs to.
+                encounterId = encounterId,
+                combatantId = combatantId,
+                combatantName = combatantName?.trim()?.takeIf { it.isNotEmpty() },
+                rollPurpose = rollPurpose?.trim()?.takeIf { it.isNotEmpty() },
+                roundNumber = roundNumber
             )
 
             // Saves the completed dice roll record in the database.

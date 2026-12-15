@@ -39,6 +39,8 @@ import ie.daniel.dndcampaigncompanion.data.local.entity.SessionEntity
 import ie.daniel.dndcampaigncompanion.feature.campaign.presentation.CampaignMemberUiItem
 import ie.daniel.dndcampaigncompanion.feature.dice.presentation.DiceRollScreen
 import ie.daniel.dndcampaigncompanion.feature.dice.presentation.DiceRollViewModel
+import ie.daniel.dndcampaigncompanion.feature.encounter.presentation.EncounterTrackerScreen
+import ie.daniel.dndcampaigncompanion.feature.encounter.presentation.EncounterViewModel
 import ie.daniel.dndcampaigncompanion.feature.session.presentation.ActiveSessionDestination
 import ie.daniel.dndcampaigncompanion.feature.session.presentation.CharacterScreen
 import ie.daniel.dndcampaigncompanion.feature.session.presentation.CharacterViewModel
@@ -67,6 +69,7 @@ fun ActiveSessionContent(
     diceRollViewModel: DiceRollViewModel,
     journalViewModel: JournalViewModel,
     characterViewModel: CharacterViewModel,
+    encounterViewModel: EncounterViewModel,
     onCompleteSession: () -> Unit,
     onPhotoCaptured: (Uri) -> Unit,
     onPhotoImported: (Uri) -> Unit,
@@ -249,6 +252,13 @@ fun ActiveSessionContent(
                 modifier = Modifier.fillMaxSize(),
                 screenTitle = "Session Notes",
                 screenDescription = "Your private Dungeon Master notes"
+            )
+        }
+
+        selectedDestination == ActiveSessionDestination.TOOLS && isDungeonMaster -> {
+            EncounterTrackerScreen(
+                viewModel = encounterViewModel,
+                modifier = Modifier.fillMaxSize()
             )
         }
 

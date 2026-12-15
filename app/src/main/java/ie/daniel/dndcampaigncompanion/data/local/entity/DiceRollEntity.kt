@@ -11,6 +11,9 @@ import androidx.room.PrimaryKey
  * This entity stores the dice selected, individual results, modifier and final
  * total. Each roll is linked to the campaign and user who made it, and can
  * optionally be associated with a specific session.
+ *
+ * Rolls made during an encounter also store the encounter and combatant
+ * information so they can be displayed in the correct encounter history.
  */
 @Entity(
     tableName = "dice_rolls",
@@ -51,7 +54,12 @@ import androidx.room.PrimaryKey
         // Composite indexes improve queries that filter by campaign and sort by roll time,
         // or filter by both campaign and user.
         Index(value = ["campaignId", "rolledAt"]),
-        Index(value = ["campaignId", "userId"])
+        Index(value = ["campaignId", "userId"]),
+
+        // These indexes improve searches for rolls belonging to an encounter or combatant.
+        Index("encounterId"),
+        Index(value = ["encounterId", "rolledAt"]),
+        Index(value = ["encounterId", "combatantId", "rolledAt"])
     ]
 )
 data class DiceRollEntity(
@@ -63,6 +71,7 @@ data class DiceRollEntity(
     val campaignId: String,
 
     // ID of the user who made the roll.
+    // For encounter rolls, this will normally be the DM operating the app.
     val userId: String,
 
     // Optional ID of the session in which the roll was made.
@@ -90,5 +99,23 @@ data class DiceRollEntity(
     val description: String? = null,
 
     // Records when the dice roll was made, stored as a timestamp.
-    val rolledAt: Long
+    val rolledAt: Long,
+
+    // Optional ID of the encounter this roll belongs to.
+    // Remains null for normal dice rolls outside an encounter.
+    val encounterId: String? = null,
+
+    // ID of the player or enemy the encounter roll was made for.
+    // This is separate from userId, which identifies the person operating the app.
+    val combatantId: String? = null,
+
+    // Stores the combatant's name at the time of the roll.
+    // This allows the roll history to remain readable if the combatant is later removed.
+    val combatantName: String? = null,
+
+    // Describes what the roll was for, such as Attack, Damage or Saving Throw.
+    val rollPurpose: String? = null,
+
+    // Records which encounter round the roll took place in.
+    val roundNumber: Int? = null
 )

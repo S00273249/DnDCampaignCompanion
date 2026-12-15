@@ -27,6 +27,8 @@ import ie.daniel.dndcampaigncompanion.data.local.entity.CampaignRole
 import ie.daniel.dndcampaigncompanion.data.local.entity.PhotoSource
 import ie.daniel.dndcampaigncompanion.feature.campaign.presentation.CampaignViewModel
 import ie.daniel.dndcampaigncompanion.feature.dice.presentation.DiceRollViewModel
+import ie.daniel.dndcampaigncompanion.feature.encounter.presentation.EncounterViewModel
+import ie.daniel.dndcampaigncompanion.feature.encounter.presentation.EncounterViewModelFactory
 import ie.daniel.dndcampaigncompanion.feature.session.presentation.components.ActiveSessionContent
 import ie.daniel.dndcampaigncompanion.feature.session.presentation.components.ActiveSessionHeader
 import ie.daniel.dndcampaigncompanion.feature.session.presentation.components.ActiveSessionNavigation
@@ -58,6 +60,13 @@ fun ActiveSessionScreen(
             characterRepository = appContainer.characterRepository,
             campaignCharacterRepository = appContainer.campaignCharacterRepository,
             characterDetailsRepository = appContainer.campaignCharacterDetailsRepository
+        )
+    )
+
+    // Creates the Encounter ViewModel using the shared encounter repository.
+    val encounterViewModel: EncounterViewModel = viewModel(
+        factory = EncounterViewModelFactory(
+            encounterRepository = appContainer.encounterRepository
         )
     )
 
@@ -110,6 +119,29 @@ fun ActiveSessionScreen(
 
     val selectedSessionRole = selectedSessionMember?.membership?.role
     val isDungeonMaster = selectedSessionRole == CampaignRole.DM
+
+    // Loads encounters for the currently selected DM profile and session.
+    LaunchedEffect(
+        session?.campaignId,
+        sessionId,
+        selectedSessionProfileId,
+        selectedSessionRole
+    ) {
+        val campaignId = session?.campaignId
+        val dmUserId = selectedSessionProfileId
+
+        if (
+            selectedSessionRole == CampaignRole.DM &&
+            !campaignId.isNullOrBlank() &&
+            !dmUserId.isNullOrBlank()
+        ) {
+            encounterViewModel.loadSession(
+                campaignId = campaignId,
+                sessionId = sessionId,
+                dmUserId = dmUserId
+            )
+        }
+    }
 
     val sessionProfiles = campaignDetailsState.members.map { member ->
         SessionProfileOption(
@@ -272,6 +304,7 @@ fun ActiveSessionScreen(
                         diceRollViewModel = diceRollViewModel,
                         journalViewModel = journalViewModel,
                         characterViewModel = characterViewModel,
+                        encounterViewModel = encounterViewModel,
                         onCompleteSession = {
                             sessionViewModel.completeSession(
                                 sessionId = sessionId,
