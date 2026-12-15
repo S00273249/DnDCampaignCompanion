@@ -13,6 +13,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -25,7 +26,8 @@ fun CharacterScreen(
     campaignId: String,
     userId: String,
     viewModel: CharacterViewModel,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null
 ) {
     // Collects the latest character information from the ViewModel.
     val uiState by viewModel.uiState.collectAsState()
@@ -39,9 +41,17 @@ fun CharacterScreen(
         // Shows a loading indicator while the character information is retrieved.
         uiState.isLoading -> {
             Column(
-                modifier = modifier.fillMaxSize(),
+                modifier = modifier
+                    .fillMaxSize()
+                    .padding(16.dp),
                 verticalArrangement = Arrangement.Center
             ) {
+                if (onBack != null) {
+                    TextButton(onClick = onBack) {
+                        Text("← Back to Party")
+                    }
+                }
+
                 CircularProgressIndicator(
                     modifier = Modifier.padding(16.dp)
                 )
@@ -57,6 +67,12 @@ fun CharacterScreen(
                     .padding(16.dp),
                 verticalArrangement = Arrangement.Center
             ) {
+                if (onBack != null) {
+                    TextButton(onClick = onBack) {
+                        Text("← Back to Party")
+                    }
+                }
+
                 Text(
                     text = uiState.errorMessage ?: "Unable to load character.",
                     color = MaterialTheme.colorScheme.error
@@ -73,6 +89,15 @@ fun CharacterScreen(
                 modifier = modifier.fillMaxSize(),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                // Gives the DM a way to return to the Party list.
+                if (onBack != null) {
+                    item {
+                        TextButton(onClick = onBack) {
+                            Text("← Back to Party")
+                        }
+                    }
+                }
+
                 // Displays the character's name, species, class and background information.
                 item {
                     Column(

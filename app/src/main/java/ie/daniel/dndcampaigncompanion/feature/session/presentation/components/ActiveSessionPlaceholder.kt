@@ -24,6 +24,9 @@ fun ActiveSessionPlaceholder(
         ActiveSessionDestination.JOURNAL ->
             "Journal entries will appear here."
 
+        ActiveSessionDestination.NOTES ->
+            "Dungeon Master session notes will appear here."
+
         ActiveSessionDestination.DICE ->
             "Dice roller will appear here."
 

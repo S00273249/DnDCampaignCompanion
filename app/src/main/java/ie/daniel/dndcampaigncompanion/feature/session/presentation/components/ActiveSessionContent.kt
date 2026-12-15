@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,13 +35,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ie.daniel.dndcampaigncompanion.data.local.PhotoStorageManager
 import ie.daniel.dndcampaigncompanion.data.local.entity.CampaignPhotoEntity
+import ie.daniel.dndcampaigncompanion.data.local.entity.SessionEntity
+import ie.daniel.dndcampaigncompanion.feature.campaign.presentation.CampaignMemberUiItem
 import ie.daniel.dndcampaigncompanion.feature.dice.presentation.DiceRollScreen
 import ie.daniel.dndcampaigncompanion.feature.dice.presentation.DiceRollViewModel
 import ie.daniel.dndcampaigncompanion.feature.session.presentation.ActiveSessionDestination
 import ie.daniel.dndcampaigncompanion.feature.session.presentation.CharacterScreen
 import ie.daniel.dndcampaigncompanion.feature.session.presentation.CharacterViewModel
+import ie.daniel.dndcampaigncompanion.feature.session.presentation.DmSessionScreen
 import ie.daniel.dndcampaigncompanion.feature.session.presentation.JournalScreen
 import ie.daniel.dndcampaigncompanion.feature.session.presentation.JournalViewModel
+import ie.daniel.dndcampaigncompanion.feature.session.presentation.PartyScreen
+import ie.daniel.dndcampaigncompanion.feature.session.presentation.SessionOperationUiState
 
 @Composable
 fun ActiveSessionContent(
@@ -51,6 +57,9 @@ fun ActiveSessionContent(
     isDungeonMaster: Boolean,
     currentUserId: String,
     campaignId: String,
+    session: SessionEntity?,
+    operationState: SessionOperationUiState,
+    campaignMembers: List<CampaignMemberUiItem>,
     campaignPhotos: List<CampaignPhotoEntity>,
     uploaderUsernames: Map<String, String>,
     photosLoading: Boolean,
@@ -58,6 +67,7 @@ fun ActiveSessionContent(
     diceRollViewModel: DiceRollViewModel,
     journalViewModel: JournalViewModel,
     characterViewModel: CharacterViewModel,
+    onCompleteSession: () -> Unit,
     onPhotoCaptured: (Uri) -> Unit,
     onPhotoImported: (Uri) -> Unit,
     onDeletePhoto: (String) -> Unit,
@@ -72,6 +82,18 @@ fun ActiveSessionContent(
 
     var showAddPhotoOptions by remember {
         mutableStateOf(false)
+    }
+
+    // Stores the player whose character sheet the DM has opened.
+    var selectedPartyMemberUserId by remember(campaignId) {
+        mutableStateOf<String?>(null)
+    }
+
+    // Returns to the Party list when the DM navigates to another section.
+    LaunchedEffect(selectedDestination) {
+        if (selectedDestination != ActiveSessionDestination.PARTY) {
+            selectedPartyMemberUserId = null
+        }
     }
 
     val photoPickerLauncher = rememberLauncherForActivityResult(
@@ -184,6 +206,49 @@ fun ActiveSessionContent(
             ActiveSessionStatus(
                 message = "Campaign member not found",
                 description = "Select a valid campaign profile to continue."
+            )
+        }
+
+        selectedDestination == ActiveSessionDestination.SESSION &&
+                isDungeonMaster && session != null -> {
+            DmSessionScreen(
+                session = session,
+                operationState = operationState,
+                onCompleteSession = onCompleteSession,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+
+        selectedDestination == ActiveSessionDestination.PARTY && isDungeonMaster -> {
+            if (selectedPartyMemberUserId != null) {
+                // Loads the selected player's character using their campaign user ID.
+                CharacterScreen(
+                    campaignId = campaignId,
+                    userId = selectedPartyMemberUserId!!,
+                    viewModel = characterViewModel,
+                    modifier = Modifier.fillMaxSize(),
+                    onBack = {
+                        selectedPartyMemberUserId = null
+                    }
+                )
+            } else {
+                // Shows the party roster until the DM selects a player.
+                PartyScreen(
+                    members = campaignMembers,
+                    onPlayerClick = { userId ->
+                        selectedPartyMemberUserId = userId
+                    },
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+        }
+
+        selectedDestination == ActiveSessionDestination.NOTES && isDungeonMaster -> {
+            JournalScreen(
+                viewModel = journalViewModel,
+                modifier = Modifier.fillMaxSize(),
+                screenTitle = "Session Notes",
+                screenDescription = "Your private Dungeon Master notes"
             )
         }
 

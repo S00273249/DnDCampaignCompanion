@@ -366,22 +366,23 @@ class SessionViewModel(
         }
     }
 
-    fun completeSession(sessionId: String, onSuccess: () -> Unit) {
+    fun completeSession(
+        sessionId: String,
+        userId: String,
+        onSuccess: () -> Unit
+    ) {
         viewModelScope.launch {
             _operationUiState.value =
                 SessionOperationUiState(isProcessing = true)
 
             try {
-                val activeProfileId =
-                    activeProfileDataStore.activeProfileId.first()
-
-                require(!activeProfileId.isNullOrBlank()) {
-                    "No active profile is selected."
+                require(userId.isNotBlank()) {
+                    "No session profile is selected."
                 }
 
                 sessionRepository.completeSession(
                     sessionId = sessionId,
-                    userId = activeProfileId
+                    userId = userId
                 )
 
                 _operationUiState.value = SessionOperationUiState()

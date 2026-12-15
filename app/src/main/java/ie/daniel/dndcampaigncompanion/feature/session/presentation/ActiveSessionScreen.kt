@@ -69,6 +69,7 @@ fun ActiveSessionScreen(
     val campaignState by campaignViewModel.uiState.collectAsState()
     val campaignDetailsState by campaignViewModel.detailsUiState.collectAsState()
     val campaignPhotosState by sessionViewModel.campaignPhotosUiState.collectAsState()
+    val operationState by sessionViewModel.operationUiState.collectAsState()
 
     val session = sessionState.session
 
@@ -92,8 +93,8 @@ fun ActiveSessionScreen(
         }
     }
 
-    // Loads the private journal notes belonging to the currently selected
-    // session profile. Changing profiles automatically loads their own notes.
+    // Loads the private notes belonging to the currently selected session profile.
+    // Changing profiles automatically loads that profile's own notes.
     LaunchedEffect(sessionId, selectedSessionProfileId) {
         selectedSessionProfileId?.let { userId ->
             journalViewModel.loadNotes(
@@ -127,7 +128,7 @@ fun ActiveSessionScreen(
         CampaignRole.DM -> listOf(
             ActiveSessionDestination.SESSION,
             ActiveSessionDestination.PARTY,
-            ActiveSessionDestination.JOURNAL,
+            ActiveSessionDestination.NOTES,
             ActiveSessionDestination.TOOLS,
             ActiveSessionDestination.GALLERY
         )
@@ -261,6 +262,9 @@ fun ActiveSessionScreen(
                         isDungeonMaster = isDungeonMaster,
                         currentUserId = selectedSessionMember?.membership?.userId.orEmpty(),
                         campaignId = session?.campaignId.orEmpty(),
+                        session = session,
+                        operationState = operationState,
+                        campaignMembers = campaignDetailsState.members,
                         campaignPhotos = campaignPhotosState.photos,
                         uploaderUsernames = uploaderUsernames,
                         photosLoading = campaignPhotosState.isLoading,
@@ -268,6 +272,13 @@ fun ActiveSessionScreen(
                         diceRollViewModel = diceRollViewModel,
                         journalViewModel = journalViewModel,
                         characterViewModel = characterViewModel,
+                        onCompleteSession = {
+                            sessionViewModel.completeSession(
+                                sessionId = sessionId,
+                                userId = selectedSessionMember?.membership?.userId.orEmpty(),
+                                onSuccess = {}
+                            )
+                        },
                         onPhotoCaptured = { uri ->
                             selectedSessionMember?.membership?.userId?.let { userId ->
                                 sessionViewModel.recordSessionPhoto(

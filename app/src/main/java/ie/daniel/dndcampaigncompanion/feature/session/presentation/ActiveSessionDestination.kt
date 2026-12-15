@@ -19,5 +19,6 @@ enum class ActiveSessionDestination(
     // Dungeon Master destinations
     SESSION("Session", "🗺️"),
     PARTY("Party", "👥"),
+    NOTES("Notes", "📝"),
     TOOLS("Tools", "🎲")
 }

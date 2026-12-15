@@ -23,6 +23,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,18 +37,22 @@ import ie.daniel.dndcampaigncompanion.data.local.entity.SessionNoteEntity
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import androidx.compose.runtime.collectAsState
 
 /**
- * Displays the current player's private notes for an active session.
+ * Displays private notes for the current profile during an active session.
  *
- * Allows the player to create, edit and delete their own session notes.
+ * Allows the user to create, edit and delete their own session notes.
  * The JournalViewModel handles all database operations.
+ *
+ * The title and description can be customised so the same screen
+ * can be reused for both the Player Journal and DM Notes.
  */
 @Composable
 fun JournalScreen(
     viewModel: JournalViewModel,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    screenTitle: String = "Session Journal",
+    screenDescription: String = "Your private campaign notes"
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
@@ -240,13 +245,13 @@ fun JournalScreen(
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
-                    text = "Session Journal",
+                    text = screenTitle,
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold
                 )
 
                 Text(
-                    text = "Your private campaign notes",
+                    text = screenDescription,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
