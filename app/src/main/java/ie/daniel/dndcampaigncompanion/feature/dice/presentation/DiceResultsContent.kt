@@ -1,4 +1,3 @@
-
 package ie.daniel.dndcampaigncompanion.feature.dice.presentation
 
 import androidx.compose.foundation.BorderStroke
@@ -30,7 +29,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import ie.daniel.dndcampaigncompanion.data.local.entity.DiceRollEntity
 import ie.daniel.dndcampaigncompanion.feature.dice.domain.RollResult
+import ie.daniel.dndcampaigncompanion.feature.dice.presentation.components.EncounterRollHistory
 
 // Shared colours used throughout the results screen.
 private val Gold = Color(0xFFFFD98A)
@@ -52,7 +53,9 @@ fun DiceResultsContent(
     history: List<RollResult>,
     onRollAgain: () -> Unit,
     onClearHistory: () -> Unit,
-    diceShowcase: @Composable () -> Unit
+    diceShowcase: @Composable () -> Unit,
+    encounterHistory: List<DiceRollEntity> = emptyList(),
+    isEncounterMode: Boolean = false
 ) {
     // Arrange the results content vertically.
     Column(
@@ -255,9 +258,22 @@ fun DiceResultsContent(
 
         // ROLL HISTORY
 
-        // Only show the history section when previous rolls exist.
-        if (history.isNotEmpty()) {
+        if (isEncounterMode) {
 
+            // Display encounter rolls saved in Room for this combatant.
+            Text(
+                text = "ENCOUNTER ROLL HISTORY",
+                color = Gold,
+                fontSize = 19.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.sp
+            )
+
+            EncounterRollHistory(history = encounterHistory)
+
+        } else if (history.isNotEmpty()) {
+
+            // Display the existing personal roll history.
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,

@@ -1,6 +1,7 @@
 package ie.daniel.dndcampaigncompanion.feature.dice.presentation
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -30,7 +32,8 @@ import ie.daniel.dndcampaigncompanion.feature.dice.presentation.rolling.ShakeDet
 
 @Composable
 fun DiceRollScreen(
-    viewModel: DiceRollViewModel
+    viewModel: DiceRollViewModel,
+    onBack: (() -> Unit)? = null
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
@@ -164,7 +167,7 @@ fun DiceRollScreen(
                                 containerColor = Color(0xFF302315),
                                 contentColor = Color(0xFFFFD98A)
                             ),
-                            border = androidx.compose.foundation.BorderStroke(
+                            border = BorderStroke(
                                 1.dp,
                                 Color(0xFFFFD98A)
                             )
@@ -233,8 +236,22 @@ fun DiceRollScreen(
                             framingMode = DiceFramingMode.RESULTS
                         )
                     }
-                }
+                },
+                encounterHistory = uiState.encounterHistory,
+                isEncounterMode = uiState.encounterContext != null
             )
+        }
+
+        // Only encounter rolls display this button.
+        if (uiState.encounterContext != null && onBack != null) {
+            TextButton(
+                onClick = onBack,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(8.dp)
+            ) {
+                Text("← Back to Encounter")
+            }
         }
     }
 }

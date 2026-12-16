@@ -37,6 +37,7 @@ import ie.daniel.dndcampaigncompanion.data.local.PhotoStorageManager
 import ie.daniel.dndcampaigncompanion.data.local.entity.CampaignPhotoEntity
 import ie.daniel.dndcampaigncompanion.data.local.entity.SessionEntity
 import ie.daniel.dndcampaigncompanion.feature.campaign.presentation.CampaignMemberUiItem
+import ie.daniel.dndcampaigncompanion.feature.dice.domain.EncounterDiceContext
 import ie.daniel.dndcampaigncompanion.feature.dice.presentation.DiceRollScreen
 import ie.daniel.dndcampaigncompanion.feature.dice.presentation.DiceRollViewModel
 import ie.daniel.dndcampaigncompanion.feature.encounter.presentation.EncounterTrackerScreen
@@ -92,10 +93,23 @@ fun ActiveSessionContent(
         mutableStateOf<String?>(null)
     }
 
+    // Stores the encounter context while the DM is using the encounter Dice Roller.
+    var encounterDiceContext by remember(campaignId, currentUserId) {
+        mutableStateOf<EncounterDiceContext?>(null)
+    }
+
     // Returns to the Party list when the DM navigates to another section.
     LaunchedEffect(selectedDestination) {
         if (selectedDestination != ActiveSessionDestination.PARTY) {
             selectedPartyMemberUserId = null
+        }
+    }
+
+    // Clears encounter dice context if the DM leaves the Tools destination.
+    LaunchedEffect(selectedDestination) {
+        if (selectedDestination != ActiveSessionDestination.TOOLS) {
+            encounterDiceContext = null
+            diceRollViewModel.clearEncounterContext()
         }
     }
 
@@ -256,10 +270,28 @@ fun ActiveSessionContent(
         }
 
         selectedDestination == ActiveSessionDestination.TOOLS && isDungeonMaster -> {
-            EncounterTrackerScreen(
-                viewModel = encounterViewModel,
-                modifier = Modifier.fillMaxSize()
-            )
+            if (encounterDiceContext != null) {
+                // Opens the existing Dice Roller with the selected encounter context.
+                DiceRollScreen(
+                    viewModel = diceRollViewModel,
+                    onBack = {
+                        diceRollViewModel.clearEncounterContext()
+                        encounterDiceContext = null
+                    }
+                )
+            } else {
+                EncounterTrackerScreen(
+                    viewModel = encounterViewModel,
+                    modifier = Modifier.fillMaxSize(),
+                    onOpenDiceRoller = { diceContext ->
+                        // Stores the selected combatant and roll information.
+                        encounterDiceContext = diceContext
+
+                        // Activates encounter mode in the existing Dice Roller.
+                        diceRollViewModel.setEncounterContext(diceContext)
+                    }
+                )
+            }
         }
 
         selectedDestination == ActiveSessionDestination.CHARACTER && !isDungeonMaster -> {

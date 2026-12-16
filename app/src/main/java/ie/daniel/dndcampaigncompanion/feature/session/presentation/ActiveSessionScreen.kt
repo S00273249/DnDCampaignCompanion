@@ -66,7 +66,8 @@ fun ActiveSessionScreen(
     // Creates the Encounter ViewModel using the shared encounter repository.
     val encounterViewModel: EncounterViewModel = viewModel(
         factory = EncounterViewModelFactory(
-            encounterRepository = appContainer.encounterRepository
+            encounterRepository = appContainer.encounterRepository,
+            diceRollRepository = appContainer.diceRollRepository
         )
     )
 

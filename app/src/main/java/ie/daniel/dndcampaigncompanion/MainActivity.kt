@@ -21,6 +21,7 @@ import ie.daniel.dndcampaigncompanion.feature.campaign.presentation.CampaignView
 import ie.daniel.dndcampaigncompanion.feature.character.presentation.CharacterViewModel
 import ie.daniel.dndcampaigncompanion.feature.character.presentation.CharacterViewModelFactory
 import ie.daniel.dndcampaigncompanion.feature.dice.presentation.DiceRollViewModel
+import ie.daniel.dndcampaigncompanion.feature.dice.presentation.DiceRollViewModelFactory
 import ie.daniel.dndcampaigncompanion.feature.profile.presentation.ProfileViewModel
 import ie.daniel.dndcampaigncompanion.feature.profile.presentation.ProfileViewModelFactory
 import ie.daniel.dndcampaigncompanion.feature.session.presentation.SessionViewModel
@@ -57,8 +58,13 @@ class MainActivity : ComponentActivity() {
                 // This manages navigation between the application's screens.
                 val navController = rememberNavController()
 
-                // Creates the dice roller ViewModel.
-                val diceRollViewModel: DiceRollViewModel = viewModel()
+                // Creates the dice roller ViewModel and provides its repository.
+                val diceRollViewModel: DiceRollViewModel = viewModel(
+                    factory = DiceRollViewModelFactory(
+                        diceRollRepository =
+                            appContainer.diceRollRepository
+                    )
+                )
 
                 // Creates the profile ViewModel and provides the dependencies
                 // it needs to manage user profiles and the active profile selection.

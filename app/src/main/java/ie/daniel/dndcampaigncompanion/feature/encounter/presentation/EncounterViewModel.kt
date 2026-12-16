@@ -2,8 +2,10 @@ package ie.daniel.dndcampaigncompanion.feature.encounter.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import ie.daniel.dndcampaigncompanion.data.local.entity.DiceRollEntity
 import ie.daniel.dndcampaigncompanion.data.local.entity.EncounterCombatantEntity
 import ie.daniel.dndcampaigncompanion.data.local.entity.EncounterEntity
+import ie.daniel.dndcampaigncompanion.data.repository.DiceRollRepository
 import ie.daniel.dndcampaigncompanion.data.repository.EncounterRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -17,6 +19,11 @@ data class EncounterUiState(
     val activeEncounter: EncounterEntity? = null,
     val combatants: List<EncounterCombatantEntity> = emptyList(),
     val selectedCombatantId: String? = null,
+    val encounterRollHistory: List<DiceRollEntity> = emptyList(),
+    val historicalEncounter: EncounterEntity? = null,
+    val historicalCombatants: List<EncounterCombatantEntity> = emptyList(),
+    val historicalRollHistory: List<DiceRollEntity> = emptyList(),
+    val isLoadingHistoricalEncounter: Boolean = false,
     val isLoading: Boolean = false,
     val isSaving: Boolean = false,
     val errorMessage: String? = null,
@@ -30,18 +37,26 @@ data class EncounterUiState(
  *
  * The ViewModel communicates with EncounterRepository to create encounters,
  * manage combatants and control turn progression.
+ *
+ * It also observes encounter dice rolls through DiceRollRepository.
  */
 class EncounterViewModel(
-    private val encounterRepository: EncounterRepository
+    private val encounterRepository: EncounterRepository,
+    private val diceRollRepository: DiceRollRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(EncounterUiState())
     val uiState: StateFlow<EncounterUiState> = _uiState.asStateFlow()
 
-    // Jobs allow previous session and encounter observations to be cancelled.
+    // Jobs allow previous session, encounter and history observations to be cancelled.
     private var encountersJob: Job? = null
     private var encounterJob: Job? = null
     private var combatantsJob: Job? = null
+    private var encounterHistoryJob: Job? = null
+
+    // Separate jobs are used for viewing completed encounters.
+    private var historicalCombatantsJob: Job? = null
+    private var historicalRollHistoryJob: Job? = null
 
     /**
      * Loads the encounters belonging to the selected session.
@@ -79,6 +94,9 @@ class EncounterViewModel(
         encountersJob?.cancel()
         encounterJob?.cancel()
         combatantsJob?.cancel()
+        encounterHistoryJob?.cancel()
+        historicalCombatantsJob?.cancel()
+        historicalRollHistoryJob?.cancel()
 
         _uiState.value = EncounterUiState(
             isLoading = true,
@@ -122,6 +140,7 @@ class EncounterViewModel(
                             activeEncounter = null,
                             combatants = emptyList(),
                             selectedCombatantId = null,
+                            encounterRollHistory = emptyList(),
                             isLoading = false
                         )
                     }
@@ -136,6 +155,91 @@ class EncounterViewModel(
                 )
             }
         }
+    }
+
+    /**
+     * Opens a completed encounter and observes its saved participants and roll history.
+     */
+    fun openPreviousEncounter(encounter: EncounterEntity) {
+
+        // Only completed encounters can be opened in historical view.
+        if (encounter.isActive) {
+            setError("An active encounter cannot be opened as historical data.")
+            return
+        }
+
+        // Stops observing any previously selected historical encounter.
+        historicalCombatantsJob?.cancel()
+        historicalRollHistoryJob?.cancel()
+
+        _uiState.value = _uiState.value.copy(
+            historicalEncounter = encounter,
+            historicalCombatants = emptyList(),
+            historicalRollHistory = emptyList(),
+            isLoadingHistoricalEncounter = true,
+            errorMessage = null
+        )
+
+        // Observes the participants saved for this encounter.
+        historicalCombatantsJob = viewModelScope.launch {
+            try {
+                encounterRepository.getEncounterCombatants(encounter.id)
+                    .collect { combatants ->
+                        _uiState.value = _uiState.value.copy(
+                            historicalCombatants = combatants,
+                            isLoadingHistoricalEncounter = false
+                        )
+                    }
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    isLoadingHistoricalEncounter = false,
+                    errorMessage = exception.message
+                        ?: "Unable to load historical encounter participants."
+                )
+            }
+        }
+
+        // Observes all dice rolls saved for this completed encounter.
+        historicalRollHistoryJob = viewModelScope.launch {
+            try {
+                diceRollRepository.getEncounterDiceRolls(encounter.id)
+                    .collect { history ->
+                        _uiState.value = _uiState.value.copy(
+                            historicalRollHistory = history,
+                            isLoadingHistoricalEncounter = false
+                        )
+                    }
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    isLoadingHistoricalEncounter = false,
+                    errorMessage = exception.message
+                        ?: "Unable to load historical encounter roll history."
+                )
+            }
+        }
+    }
+
+    /**
+     * Closes the historical encounter view and clears its displayed data.
+     */
+    fun closeHistoricalEncounter() {
+        historicalCombatantsJob?.cancel()
+        historicalCombatantsJob = null
+
+        historicalRollHistoryJob?.cancel()
+        historicalRollHistoryJob = null
+
+        _uiState.value = _uiState.value.copy(
+            historicalEncounter = null,
+            historicalCombatants = emptyList(),
+            historicalRollHistory = emptyList(),
+            isLoadingHistoricalEncounter = false,
+            errorMessage = null
+        )
     }
 
     /**
@@ -203,17 +307,19 @@ class EncounterViewModel(
     }
 
     /**
-     * Starts observing an encounter and its combatants.
+     * Starts observing an encounter, its combatants and its dice history.
      */
     fun observeEncounter(encounterId: String) {
 
         encounterJob?.cancel()
         combatantsJob?.cancel()
+        encounterHistoryJob?.cancel()
 
         _uiState.value = _uiState.value.copy(
             isLoading = true,
             errorMessage = null,
-            selectedCombatantId = null
+            selectedCombatantId = null,
+            encounterRollHistory = emptyList()
         )
 
         // Observes changes to the encounter, including its current round and turn.
@@ -267,6 +373,26 @@ class EncounterViewModel(
                     isLoading = false,
                     errorMessage = exception.message
                         ?: "Unable to load encounter combatants."
+                )
+            }
+        }
+
+        // Observes every dice roll saved for this encounter.
+        // The results automatically update whenever a new roll is saved.
+        encounterHistoryJob = viewModelScope.launch {
+            try {
+                diceRollRepository.getEncounterDiceRolls(encounterId)
+                    .collect { history ->
+                        _uiState.value = _uiState.value.copy(
+                            encounterRollHistory = history
+                        )
+                    }
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    errorMessage = exception.message
+                        ?: "Unable to load encounter roll history."
                 )
             }
         }
@@ -449,9 +575,26 @@ class EncounterViewModel(
             )
 
             try {
+                // Marks the encounter as completed in the database.
                 encounterRepository.endEncounter(encounterId)
 
+                // Stops observing the completed encounter and its combatants.
+                encounterJob?.cancel()
+                encounterJob = null
+
+                combatantsJob?.cancel()
+                combatantsJob = null
+
+                encounterHistoryJob?.cancel()
+                encounterHistoryJob = null
+
+                // Clears the active encounter so the management screen appears immediately.
+                // The session's encounter list remains observed and will update from Room.
                 _uiState.value = _uiState.value.copy(
+                    activeEncounter = null,
+                    combatants = emptyList(),
+                    selectedCombatantId = null,
+                    encounterRollHistory = emptyList(),
                     isSaving = false,
                     errorMessage = null
                 )

@@ -20,5 +20,5 @@ enum class ActiveSessionDestination(
     SESSION("Session", "🗺️"),
     PARTY("Party", "👥"),
     NOTES("Notes", "📝"),
-    TOOLS("Tools", "🎲")
+    TOOLS("Encounters", "🎲")
 }
