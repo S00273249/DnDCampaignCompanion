@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
@@ -26,6 +27,9 @@ import androidx.compose.ui.unit.dp
 import ie.daniel.dndcampaigncompanion.data.local.entity.CampaignCharacterEntity
 import ie.daniel.dndcampaigncompanion.data.local.entity.CampaignCharacterSpellEntity
 import ie.daniel.dndcampaigncompanion.data.local.entity.CampaignInventoryItemEntity
+import ie.daniel.dndcampaigncompanion.ui.theme.themedAccentColor
+import ie.daniel.dndcampaigncompanion.ui.theme.themedPrimaryActionColor
+import ie.daniel.dndcampaigncompanion.ui.theme.themedPrimaryActionContentColor
 
 // These are the available categories when adding an inventory item.
 private val inventoryTypes = listOf(
@@ -70,7 +74,12 @@ fun CharacterStatsDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Edit Character Stats") },
+        title = {
+            Text(
+                text = "Edit Character Stats",
+                color = themedAccentColor()
+            )
+        },
         text = {
             // A LazyColumn allows the player to scroll through all the editable statistics.
             LazyColumn(
@@ -79,8 +88,9 @@ fun CharacterStatsDialog(
             ) {
                 item {
                     Text(
-                        "Level",
-                        style = MaterialTheme.typography.labelLarge
+                        text = "Level",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = themedAccentColor()
                     )
 
                     // The player can increase or decrease their level using these buttons.
@@ -91,19 +101,26 @@ fun CharacterStatsDialog(
                     ) {
                         OutlinedButton(
                             onClick = { level = (level - 1).coerceAtLeast(1) },
-                            enabled = level > 1
+                            enabled = level > 1,
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = themedAccentColor()
+                            )
                         ) {
                             Text("−")
                         }
 
                         Text(
-                            level.toString(),
-                            style = MaterialTheme.typography.titleLarge
+                            text = level.toString(),
+                            style = MaterialTheme.typography.titleLarge,
+                            color = themedAccentColor()
                         )
 
                         OutlinedButton(
                             onClick = { level = (level + 1).coerceAtMost(20) },
-                            enabled = level < 20
+                            enabled = level < 20,
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = themedAccentColor()
+                            )
                         ) {
                             Text("+")
                         }
@@ -113,7 +130,7 @@ fun CharacterStatsDialog(
                     NumberField("Current HP", currentHp) { currentHp = it }
 
                     Text(
-                        "Maximum HP is calculated automatically from your Hit Die, level and Constitution.",
+                        text = "Maximum HP is calculated automatically from your Hit Die, level and Constitution.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -121,8 +138,9 @@ fun CharacterStatsDialog(
                     NumberField("Gold", gold) { gold = it }
 
                     Text(
-                        "Ability Scores",
-                        style = MaterialTheme.typography.titleMedium
+                        text = "Ability Scores",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = themedAccentColor()
                     )
 
                     // Changing Constitution will cause the repository to recalculate maximum HP.
@@ -155,14 +173,28 @@ fun CharacterStatsDialog(
                     onSave(updated)
                 },
                 enabled = currentHp.isNotBlank() &&
-                        gold.toIntOrNull() != null
+                        gold.toIntOrNull() != null,
+                colors = ButtonDefaults.textButtonColors(
+                    contentColor = themedPrimaryActionColor()
+                )
             ) {
-                Text("Save")
+                Text(
+                    text = "Save",
+                    color = themedPrimaryActionColor()
+                )
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
+            TextButton(
+                onClick = onDismiss,
+                colors = ButtonDefaults.textButtonColors(
+                    contentColor = themedAccentColor()
+                )
+            ) {
+                Text(
+                    text = "Cancel",
+                    color = themedAccentColor()
+                )
             }
         }
     )
@@ -217,7 +249,10 @@ fun InventoryItemDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text(if (existingItem == null) "Add Inventory Item" else "Edit Inventory Item")
+            Text(
+                text = if (existingItem == null) "Add Inventory Item" else "Edit Inventory Item",
+                color = themedAccentColor()
+            )
         },
         text = {
             Column(
@@ -234,7 +269,10 @@ fun InventoryItemDialog(
                 Column {
                     OutlinedButton(
                         onClick = { expanded = true },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = themedAccentColor()
+                        )
                     ) {
                         Text("Type: $type")
                     }
@@ -245,7 +283,12 @@ fun InventoryItemDialog(
                     ) {
                         inventoryTypes.forEach { itemType ->
                             DropdownMenuItem(
-                                text = { Text(itemType) },
+                                text = {
+                                    Text(
+                                        text = itemType,
+                                        color = themedAccentColor()
+                                    )
+                                },
                                 onClick = {
                                     type = itemType
                                     expanded = false
@@ -272,14 +315,28 @@ fun InventoryItemDialog(
                         quantity.toIntOrNull() ?: 1,
                         value.toIntOrNull()
                     )
-                }
+                },
+                colors = ButtonDefaults.textButtonColors(
+                    contentColor = themedPrimaryActionColor()
+                )
             ) {
-                Text("Save")
+                Text(
+                    text = "Save",
+                    color = themedPrimaryActionColor()
+                )
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
+            TextButton(
+                onClick = onDismiss,
+                colors = ButtonDefaults.textButtonColors(
+                    contentColor = themedAccentColor()
+                )
+            ) {
+                Text(
+                    text = "Cancel",
+                    color = themedAccentColor()
+                )
             }
         }
     )
@@ -303,7 +360,10 @@ fun SpellDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text(if (existingSpell == null) "Add Spell" else "Edit Spell")
+            Text(
+                text = if (existingSpell == null) "Add Spell" else "Edit Spell",
+                color = themedAccentColor()
+            )
         },
         text = {
             Column(
@@ -333,14 +393,28 @@ fun SpellDialog(
                         name,
                         description.takeIf { it.isNotBlank() }
                     )
-                }
+                },
+                colors = ButtonDefaults.textButtonColors(
+                    contentColor = themedPrimaryActionColor()
+                )
             ) {
-                Text("Save")
+                Text(
+                    text = "Save",
+                    color = themedPrimaryActionColor()
+                )
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
+            TextButton(
+                onClick = onDismiss,
+                colors = ButtonDefaults.textButtonColors(
+                    contentColor = themedAccentColor()
+                )
+            ) {
+                Text(
+                    text = "Cancel",
+                    color = themedAccentColor()
+                )
             }
         }
     )

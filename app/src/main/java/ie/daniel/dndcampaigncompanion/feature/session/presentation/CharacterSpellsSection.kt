@@ -20,6 +20,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import ie.daniel.dndcampaigncompanion.data.local.entity.CampaignCharacterSpellEntity
+import ie.daniel.dndcampaigncompanion.ui.theme.themedAccentColor
+import ie.daniel.dndcampaigncompanion.ui.theme.themedCardContainerColor
+import ie.daniel.dndcampaigncompanion.ui.theme.themedCardOutlineColor
 
 @Composable
 fun CharacterSpellsSection(
@@ -46,7 +49,7 @@ fun CharacterSpellsSection(
             Text(
                 text = "Spells",
                 style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onBackground
+                color = themedAccentColor()
             )
 
             // Clears the selected spell so the dialog opens in add mode.
@@ -56,7 +59,10 @@ fun CharacterSpellsSection(
                     showSpellDialog = true
                 }
             ) {
-                Text("Add Spell")
+                Text(
+                    text = "Add Spell",
+                    color = themedAccentColor()
+                )
             }
         }
 
@@ -73,11 +79,11 @@ fun CharacterSpellsSection(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp),
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant
+                        containerColor = themedCardContainerColor()
                     ),
                     border = BorderStroke(
                         1.dp,
-                        MaterialTheme.colorScheme.outlineVariant
+                        themedCardOutlineColor()
                     )
                 ) {
                     Column(
@@ -93,13 +99,15 @@ fun CharacterSpellsSection(
                         )
 
                         // Only displays a description when one has been provided.
-                        spell.description?.takeIf { it.isNotBlank() }?.let {
-                            Text(
-                                text = it,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                        spell.description
+                            ?.takeIf { it.isNotBlank() }
+                            ?.let {
+                                Text(
+                                    text = it,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -112,7 +120,10 @@ fun CharacterSpellsSection(
                                     showSpellDialog = true
                                 }
                             ) {
-                                Text("Edit")
+                                Text(
+                                    text = "Edit",
+                                    color = themedAccentColor()
+                                )
                             }
 
                             // Asks the ViewModel to remove this spell.
@@ -123,7 +134,7 @@ fun CharacterSpellsSection(
                             ) {
                                 Text(
                                     text = "Delete",
-                                    color = MaterialTheme.colorScheme.error
+                                    color = themedAccentColor()
                                 )
                             }
                         }

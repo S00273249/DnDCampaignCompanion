@@ -20,6 +20,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import ie.daniel.dndcampaigncompanion.data.local.entity.CampaignInventoryItemEntity
+import ie.daniel.dndcampaigncompanion.ui.theme.themedAccentColor
+import ie.daniel.dndcampaigncompanion.ui.theme.themedCardContainerColor
+import ie.daniel.dndcampaigncompanion.ui.theme.themedCardOutlineColor
 
 @Composable
 fun CharacterInventorySection(
@@ -46,7 +49,7 @@ fun CharacterInventorySection(
             Text(
                 text = "Inventory",
                 style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onBackground
+                color = themedAccentColor()
             )
 
             // Clears the selected item so the dialog opens in add mode.
@@ -56,7 +59,10 @@ fun CharacterInventorySection(
                     showInventoryDialog = true
                 }
             ) {
-                Text("Add Item")
+                Text(
+                    text = "Add Item",
+                    color = themedAccentColor()
+                )
             }
         }
 
@@ -73,11 +79,11 @@ fun CharacterInventorySection(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp),
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant
+                        containerColor = themedCardContainerColor()
                     ),
                     border = BorderStroke(
                         1.dp,
-                        MaterialTheme.colorScheme.outlineVariant
+                        themedCardOutlineColor()
                     )
                 ) {
                     Column(
@@ -111,7 +117,10 @@ fun CharacterInventorySection(
                                     showInventoryDialog = true
                                 }
                             ) {
-                                Text("Edit")
+                                Text(
+                                    text = "Edit",
+                                    color = themedAccentColor()
+                                )
                             }
 
                             // Asks the ViewModel to remove this item from the campaign character.
@@ -122,7 +131,7 @@ fun CharacterInventorySection(
                             ) {
                                 Text(
                                     text = "Delete",
-                                    color = MaterialTheme.colorScheme.error
+                                    color = themedAccentColor()
                                 )
                             }
                         }

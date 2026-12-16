@@ -78,7 +78,11 @@ fun AddEnemyDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text("Add Enemy")
+            Text(
+                text = "Add Enemy",
+                color = MaterialTheme.colorScheme.secondary,
+                fontWeight = FontWeight.Bold
+            )
         },
         text = {
             Column(
@@ -112,7 +116,8 @@ fun AddEnemyDialog(
                 Text(
                     text = "Ability Scores",
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.secondary
                 )
 
                 Row(
@@ -195,7 +200,10 @@ fun AddEnemyDialog(
                     )
                 }
             ) {
-                Text(if (isSaving) "Adding..." else "Add Enemy")
+                Text(
+                    text = if (isSaving) "Adding..." else "Add Enemy",
+                    color = MaterialTheme.colorScheme.secondary
+                )
             }
         },
         dismissButton = {
@@ -203,7 +211,10 @@ fun AddEnemyDialog(
                 enabled = !isSaving,
                 onClick = onDismiss
             ) {
-                Text("Cancel")
+                Text(
+                    text = "Cancel",
+                    color = MaterialTheme.colorScheme.secondary
+                )
             }
         }
     )

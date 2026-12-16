@@ -1,5 +1,6 @@
 package ie.daniel.dndcampaigncompanion.feature.settings.presentation
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
@@ -20,8 +22,17 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import ie.daniel.dndcampaigncompanion.R
 import ie.daniel.dndcampaigncompanion.data.local.ThemePreference
+import ie.daniel.dndcampaigncompanion.ui.theme.themedAccentColor
+import ie.daniel.dndcampaigncompanion.ui.theme.themedCardContainerColor
+import ie.daniel.dndcampaigncompanion.ui.theme.themedCardOutlineColor
+import ie.daniel.dndcampaigncompanion.ui.theme.themedPrimaryActionColor
+import ie.daniel.dndcampaigncompanion.ui.theme.themedPrimaryActionContentColor
 
 /**
  * Displays the application theme settings.
@@ -34,74 +45,98 @@ fun ThemeSettingsScreen(
     viewModel: ThemeSettingsViewModel,
     onBack: () -> Unit
 ) {
-
     // Observes the saved theme preference from the ViewModel.
     // The selected option updates automatically when the preference changes.
     val themePreference by viewModel.themePreference.collectAsState()
 
-    Scaffold { innerPadding ->
+    val isLightTheme = MaterialTheme.colorScheme.background.luminance() > 0.5f
 
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+    Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent
+    ) { innerPadding ->
+        androidx.compose.foundation.layout.Box(
+            modifier = Modifier.fillMaxSize()
         ) {
-
-            // Screen heading.
-            Text(
-                text = "Theme Preference",
-                style = MaterialTheme.typography.headlineMedium
+            // Theme-specific background texture behind the screen content.
+            Image(
+                painter = painterResource(
+                    id = if (isLightTheme) {
+                        R.drawable.arcane_handmade_paper_background
+                    } else {
+                        R.drawable.ember_leather_background
+                    }
+                ),
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop
             )
 
-            // Explains how theme selection works.
-            Text(
-                text = "Choose how the appearance of the application should be controlled.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // Automatically selects the theme based on ambient lighting.
-            ThemePreferenceOption(
-                title = "Automatic",
-                description = "Automatically switches between light and dark themes based on the surrounding light.",
-                selected = themePreference == ThemePreference.AUTOMATIC,
-                onClick = {
-                    viewModel.setThemePreference(ThemePreference.AUTOMATIC)
-                }
-            )
-
-            // Always displays the Arcane light theme.
-            ThemePreferenceOption(
-                title = "Light Mode",
-                description = "Always use the light Arcane theme, with warm parchment colours and burgundy accents.",
-                selected = themePreference == ThemePreference.LIGHT,
-                onClick = {
-                    viewModel.setThemePreference(ThemePreference.LIGHT)
-                }
-            )
-
-            // Always displays the Ember dark theme.
-            ThemePreferenceOption(
-                title = "Dark Mode",
-                description = "Always use the dark Ember theme, with deep burgundy colours, charcoal surfaces and muted gold accents.",
-                selected = themePreference == ThemePreference.DARK,
-                onClick = {
-                    viewModel.setThemePreference(ThemePreference.DARK)
-                }
-            )
-
-            Spacer(modifier = Modifier.weight(1f))
-
-            // Returns the user to the previous screen.
-            Button(
-                onClick = onBack,
-                modifier = Modifier.fillMaxWidth()
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Text("Back")
+                // Screen heading.
+                Text(
+                    text = "Theme Preference",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = themedAccentColor()
+                )
+
+                // Explains how theme selection works.
+                Text(
+                    text = "Choose how the appearance of the application should be controlled.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                // Automatically selects the theme based on ambient lighting.
+                ThemePreferenceOption(
+                    title = "Automatic",
+                    description = "Automatically switches between light and dark themes based on the surrounding light.",
+                    selected = themePreference == ThemePreference.AUTOMATIC,
+                    onClick = {
+                        viewModel.setThemePreference(ThemePreference.AUTOMATIC)
+                    }
+                )
+
+                // Always displays the Arcane light theme.
+                ThemePreferenceOption(
+                    title = "Light Mode",
+                    description = "Always use the light Arcane theme, with warm parchment colours and burgundy accents.",
+                    selected = themePreference == ThemePreference.LIGHT,
+                    onClick = {
+                        viewModel.setThemePreference(ThemePreference.LIGHT)
+                    }
+                )
+
+                // Always displays the Ember dark theme.
+                ThemePreferenceOption(
+                    title = "Dark Mode",
+                    description = "Always use the dark Ember theme, with deep burgundy colours, charcoal surfaces and muted gold accents.",
+                    selected = themePreference == ThemePreference.DARK,
+                    onClick = {
+                        viewModel.setThemePreference(ThemePreference.DARK)
+                    }
+                )
+
+                Spacer(modifier = Modifier.weight(1f))
+
+                // Returns the user to the previous screen.
+                Button(
+                    onClick = onBack,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                        containerColor = themedPrimaryActionColor(),
+                        contentColor = themedPrimaryActionContentColor()
+                    )
+                ) {
+                    Text("Back")
+                }
             }
         }
     }
@@ -120,13 +155,18 @@ private fun ThemePreferenceOption(
     selected: Boolean,
     onClick: () -> Unit
 ) {
-
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .clickable(onClick = onClick),
+        colors = CardDefaults.cardColors(
+            containerColor = themedCardContainerColor()
+        ),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            themedCardOutlineColor()
+        )
     ) {
-
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -134,15 +174,14 @@ private fun ThemePreferenceOption(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-
             // Displays the option title and its explanation.
             Column(
                 modifier = Modifier.weight(1f)
             ) {
-
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.titleMedium
+                    style = MaterialTheme.typography.titleMedium,
+                    color = themedAccentColor()
                 )
 
                 Spacer(modifier = Modifier.height(4.dp))

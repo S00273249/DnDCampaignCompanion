@@ -22,6 +22,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import ie.daniel.dndcampaigncompanion.data.local.entity.CampaignCharacterEntity
+import ie.daniel.dndcampaigncompanion.ui.theme.themedAccentColor
+import ie.daniel.dndcampaigncompanion.ui.theme.themedCardContainerColor
+import ie.daniel.dndcampaigncompanion.ui.theme.themedCardOutlineColor
 
 @Composable
 fun CharacterStatsSection(
@@ -37,11 +40,11 @@ fun CharacterStatsSection(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
+            containerColor = themedCardContainerColor()
         ),
         border = BorderStroke(
             1.dp,
-            MaterialTheme.colorScheme.outline
+            themedCardOutlineColor()
         )
     ) {
         Column(
@@ -56,7 +59,7 @@ fun CharacterStatsSection(
                 Text(
                     text = "Character Stats",
                     style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.secondary
+                    color = themedAccentColor()
                 )
 
                 // Opens the dialog where the player can edit their campaign statistics.
@@ -65,7 +68,10 @@ fun CharacterStatsSection(
                         showStatsDialog = true
                     }
                 ) {
-                    Text("Edit")
+                    Text(
+                        text = "Edit",
+                        color = themedAccentColor()
+                    )
                 }
             }
 
@@ -96,7 +102,7 @@ fun CharacterStatsSection(
             Text(
                 text = "Ability Scores",
                 style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.secondary
+                color = themedAccentColor()
             )
 
             // Displays the first three ability scores.
@@ -164,7 +170,7 @@ fun CharacterStatsSection(
     }
 }
 
-// Displays one statistic inside a themed panel.
+// Displays one statistic inside a subtly contrasting themed panel.
 @Composable
 private fun StatValue(
     label: String,
@@ -174,10 +180,10 @@ private fun StatValue(
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant,
+        color = themedCardContainerColor(),
         border = BorderStroke(
             1.dp,
-            MaterialTheme.colorScheme.outlineVariant
+            themedCardOutlineColor()
         )
     ) {
         Column(
@@ -197,7 +203,7 @@ private fun StatValue(
             Text(
                 text = value,
                 style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface
+                color = themedAccentColor()
             )
         }
     }

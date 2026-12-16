@@ -1,7 +1,10 @@
 package ie.daniel.dndcampaigncompanion.feature.session.presentation
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,6 +17,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -31,9 +35,18 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import ie.daniel.dndcampaigncompanion.R
 import ie.daniel.dndcampaigncompanion.data.local.entity.SessionNoteEntity
+import ie.daniel.dndcampaigncompanion.ui.theme.themedCardContainerColor
+import ie.daniel.dndcampaigncompanion.ui.theme.themedCardOutlineColor
+import ie.daniel.dndcampaigncompanion.ui.theme.themedPrimaryActionColor
+import ie.daniel.dndcampaigncompanion.ui.theme.themedPrimaryActionContentColor
+import ie.daniel.dndcampaigncompanion.ui.theme.themedTextButtonColor
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -80,6 +93,20 @@ fun JournalScreen(
         mutableStateOf(false)
     }
 
+    // Selects the appropriate background texture for the active theme.
+    val isLightTheme = MaterialTheme.colorScheme.background.luminance() > 0.5f
+
+    val backgroundImage = if (isLightTheme) {
+        R.drawable.arcane_handmade_paper_background
+    } else {
+        R.drawable.ember_leather_background
+    }
+
+    val newNoteButtonColors = ButtonDefaults.buttonColors(
+        containerColor = themedPrimaryActionColor(),
+        contentColor = themedPrimaryActionContentColor()
+    )
+
     if (showEditor) {
         AlertDialog(
             onDismissRequest = {
@@ -95,7 +122,8 @@ fun JournalScreen(
                         "New Note"
                     } else {
                         "Edit Note"
-                    }
+                    },
+                    color = MaterialTheme.colorScheme.secondary
                 )
             },
             text = {
@@ -163,7 +191,10 @@ fun JournalScreen(
                                 )
                             }
                         }
-                    }
+                    },
+                    colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
+                        contentColor = themedTextButtonColor()
+                    )
                 ) {
                     if (uiState.isSaving) {
                         CircularProgressIndicator()
@@ -180,11 +211,15 @@ fun JournalScreen(
                         selectedNote = null
                         noteContent = ""
                         viewModel.clearError()
-                    }
+                    },
+                    colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
+                        contentColor = themedTextButtonColor()
+                    )
                 ) {
                     Text("Cancel")
                 }
-            }
+            },
+            containerColor = MaterialTheme.colorScheme.surface
         )
     }
 
@@ -195,7 +230,10 @@ fun JournalScreen(
                 noteToDelete = null
             },
             title = {
-                Text("Delete Note?")
+                Text(
+                    text = "Delete Note?",
+                    color = MaterialTheme.colorScheme.secondary
+                )
             },
             text = {
                 Text("Are you sure you want to delete this note? This action cannot be undone.")
@@ -209,12 +247,12 @@ fun JournalScreen(
 
                         showDeleteConfirmation = false
                         noteToDelete = null
-                    }
-                ) {
-                    Text(
-                        text = "Delete",
-                        color = MaterialTheme.colorScheme.error
+                    },
+                    colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
+                        contentColor = themedTextButtonColor()
                     )
+                ) {
+                    Text("Delete")
                 }
             },
             dismissButton = {
@@ -222,141 +260,176 @@ fun JournalScreen(
                     onClick = {
                         showDeleteConfirmation = false
                         noteToDelete = null
-                    }
+                    },
+                    colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
+                        contentColor = themedTextButtonColor()
+                    )
                 ) {
                     Text("Cancel")
                 }
-            }
+            },
+            containerColor = MaterialTheme.colorScheme.surface
         )
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+    // Places the background texture behind all existing Journal content.
+    Box(
+        modifier = modifier.fillMaxSize()
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+        Image(
+            painter = painterResource(id = backgroundImage),
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.Crop
+        )
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = screenTitle,
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold
-                )
-
-                Text(
-                    text = screenDescription,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            Button(
-                onClick = {
-                    selectedNote = null
-                    noteContent = ""
-                    showEmptyContentError = false
-                    viewModel.clearError()
-                    showEditor = true
-                }
-            ) {
-                Text("New Note")
-            }
-        }
-
-        if (uiState.errorMessage != null && !showEditor) {
-            Text(
-                text = uiState.errorMessage.orEmpty(),
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodyMedium
-            )
-        }
-
-        when {
-            uiState.isLoading -> {
                 Column(
-                    modifier = Modifier
-                        .fillMaxSize(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    CircularProgressIndicator()
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text("Loading your notes...")
-                }
-            }
-
-            uiState.notes.isEmpty() -> {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Text(
-                        text = "📝",
-                        style = MaterialTheme.typography.displayMedium
-                    )
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    Text(
-                        text = "No notes yet",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold
+                        text = screenTitle,
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.secondary
                     )
 
                     Text(
-                        text = "Keep track of important events, clues and discoveries from this session.",
+                        text = screenDescription,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                }
 
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    OutlinedButton(
-                        onClick = {
-                            selectedNote = null
-                            noteContent = ""
-                            showEmptyContentError = false
-                            showEditor = true
-                        }
-                    ) {
-                        Text("Create your first note")
-                    }
+                Button(
+                    onClick = {
+                        selectedNote = null
+                        noteContent = ""
+                        showEmptyContentError = false
+                        viewModel.clearError()
+                        showEditor = true
+                    },
+                    colors = newNoteButtonColors
+                ) {
+                    Text("New Note")
                 }
             }
 
-            else -> {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    items(
-                        items = uiState.notes,
-                        key = { note -> note.id }
-                    ) { note ->
-                        JournalNoteCard(
-                            note = note,
-                            onClick = {
-                                selectedNote = note
-                                noteContent = note.content
-                                showEmptyContentError = false
-                                viewModel.clearError()
-                                showEditor = true
-                            },
-                            onDelete = {
-                                noteToDelete = note
-                                showDeleteConfirmation = true
-                            }
+            if (uiState.errorMessage != null && !showEditor) {
+                Text(
+                    text = uiState.errorMessage.orEmpty(),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+
+            when {
+                uiState.isLoading -> {
+                    Column(
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        CircularProgressIndicator()
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text(
+                            text = "Loading your notes...",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                    }
+                }
+
+                uiState.notes.isEmpty() -> {
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        shape = RoundedCornerShape(18.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = themedCardContainerColor()
+                        ),
+                        border = BorderStroke(
+                            1.dp,
+                            themedCardOutlineColor()
+                        )
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Text(
+                                text = "📝",
+                                style = MaterialTheme.typography.displayMedium
+                            )
+
+                            Spacer(modifier = Modifier.height(12.dp))
+
+                            Text(
+                                text = "No notes yet",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.secondary
+                            )
+
+                            Text(
+                                text = "Keep track of important events, clues and discoveries from this session.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+
+                            Spacer(modifier = Modifier.height(16.dp))
+
+                            OutlinedButton(
+                                onClick = {
+                                    selectedNote = null
+                                    noteContent = ""
+                                    showEmptyContentError = false
+                                    showEditor = true
+                                }
+                            ) {
+                                Text("Create your first note")
+                            }
+                        }
+                    }
+                }
+
+                else -> {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        items(
+                            items = uiState.notes,
+                            key = { note -> note.id }
+                        ) { note ->
+                            JournalNoteCard(
+                                note = note,
+                                onClick = {
+                                    selectedNote = note
+                                    noteContent = note.content
+                                    showEmptyContentError = false
+                                    viewModel.clearError()
+                                    showEditor = true
+                                },
+                                onDelete = {
+                                    noteToDelete = note
+                                    showDeleteConfirmation = true
+                                }
+                            )
+                        }
                     }
                 }
             }
@@ -383,7 +456,11 @@ private fun JournalNoteCard(
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+            containerColor = themedCardContainerColor()
+        ),
+        border = BorderStroke(
+            1.dp,
+            themedCardOutlineColor()
         )
     ) {
         Column(
@@ -408,12 +485,12 @@ private fun JournalNoteCard(
                 )
 
                 TextButton(
-                    onClick = onDelete
-                ) {
-                    Text(
-                        text = "Delete",
-                        color = MaterialTheme.colorScheme.error
+                    onClick = onDelete,
+                    colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
+                        contentColor = themedTextButtonColor()
                     )
+                ) {
+                    Text("Delete")
                 }
             }
         }

@@ -2,12 +2,14 @@ package ie.daniel.dndcampaigncompanion.feature.dice.presentation
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -21,14 +23,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import ie.daniel.dndcampaigncompanion.R
 import ie.daniel.dndcampaigncompanion.feature.dice.presentation.rolling.DiceAnimationController
 import ie.daniel.dndcampaigncompanion.feature.dice.presentation.rolling.DiceFramingMode
 import ie.daniel.dndcampaigncompanion.feature.dice.presentation.rolling.DiceInstanceFactory
 import ie.daniel.dndcampaigncompanion.feature.dice.presentation.rolling.DiceRollingBackground
 import ie.daniel.dndcampaigncompanion.feature.dice.presentation.rolling.DiceRollingScene
 import ie.daniel.dndcampaigncompanion.feature.dice.presentation.rolling.ShakeDetector
+import ie.daniel.dndcampaigncompanion.ui.theme.themedAccentColor
+import ie.daniel.dndcampaigncompanion.ui.theme.themedCardOutlineColor
+import ie.daniel.dndcampaigncompanion.ui.theme.themedCardContainerColor
 
 @Composable
 fun DiceRollScreen(
@@ -102,6 +110,9 @@ fun DiceRollScreen(
         else -> emptyList()
     }
 
+    val isLightTheme =
+        MaterialTheme.colorScheme.background.luminance() > 0.5f
+
     Box(
         modifier = Modifier.fillMaxSize()
     ) {
@@ -109,9 +120,20 @@ fun DiceRollScreen(
             uiState.stage == DiceRollStage.AWAITING_SHAKE ||
             uiState.stage == DiceRollStage.ROLLING
         ) {
-            DiceRollingBackground(
-                modifier = Modifier.fillMaxSize()
-            )
+            if (isLightTheme) {
+                Image(
+                    painter = painterResource(
+                        id = R.drawable.dice_rolling_background3
+                    ),
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop
+                )
+            } else {
+                DiceRollingBackground(
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
 
             DiceRollingScene(
                 instances = sceneInstances,
@@ -148,7 +170,7 @@ fun DiceRollScreen(
                         "SHAKE TO ROLL"
                     },
                     style = MaterialTheme.typography.headlineSmall,
-                    color = Color(0xFFFFD98A)
+                    color = themedAccentColor()
                 )
 
                 if (uiState.stage == DiceRollStage.AWAITING_SHAKE) {
@@ -157,19 +179,19 @@ fun DiceRollScreen(
                             if (uiState.modifier >= 0) "+" else ""
                         }${uiState.modifier}",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = Color(0xFFFFF0D2)
+                        color = MaterialTheme.colorScheme.onSurface
                     )
 
                     if (hasAccelerometer == false) {
                         OutlinedButton(
                             onClick = onShakeDetected,
-                            colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
-                                containerColor = Color(0xFF302315),
-                                contentColor = Color(0xFFFFD98A)
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = themedCardContainerColor(),
+                                contentColor = themedAccentColor()
                             ),
                             border = BorderStroke(
                                 1.dp,
-                                Color(0xFFFFD98A)
+                                themedAccentColor()
                             )
                         ) {
                             Text(
@@ -182,7 +204,14 @@ fun DiceRollScreen(
                     OutlinedButton(
                         onClick = {
                             viewModel.returnToSelection()
-                        }
+                        },
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = themedAccentColor()
+                        ),
+                        border = BorderStroke(
+                            1.dp,
+                            themedCardOutlineColor()
+                        )
                     ) {
                         Text("Back to Selection")
                     }
@@ -225,9 +254,20 @@ fun DiceRollScreen(
                     Box(
                         modifier = Modifier.fillMaxSize()
                     ) {
-                        DiceRollingBackground(
-                            modifier = Modifier.fillMaxSize()
-                        )
+                        if (isLightTheme) {
+                            Image(
+                                painter = painterResource(
+                                    id = R.drawable.dice_rolling_background3
+                                ),
+                                contentDescription = null,
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Crop
+                            )
+                        } else {
+                            DiceRollingBackground(
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
 
                         DiceRollingScene(
                             instances = resultInstances,
@@ -248,7 +288,10 @@ fun DiceRollScreen(
                 onClick = onBack,
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    .padding(8.dp)
+                    .padding(8.dp),
+                colors = ButtonDefaults.textButtonColors(
+                    contentColor = themedAccentColor()
+                )
             ) {
                 Text("← Back to Encounter")
             }

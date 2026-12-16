@@ -1,6 +1,9 @@
 package ie.daniel.dndcampaigncompanion.feature.encounter.presentation
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -28,8 +32,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import ie.daniel.dndcampaigncompanion.R
+import ie.daniel.dndcampaigncompanion.ui.theme.themedCardContainerColor
+import ie.daniel.dndcampaigncompanion.ui.theme.themedCardOutlineColor
 import ie.daniel.dndcampaigncompanion.data.local.entity.EncounterCombatantEntity
 import ie.daniel.dndcampaigncompanion.feature.dice.domain.EncounterDiceContext
 import ie.daniel.dndcampaigncompanion.feature.dice.domain.EncounterDiceContextFactory
@@ -61,382 +71,460 @@ fun EncounterTrackerScreen(
         mutableStateOf(false)
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Text(
-                text = "Encounter Tracker",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
-            )
+    val isLightTheme = MaterialTheme.colorScheme.background.luminance() > 0.5f
 
-            Text(
-                text = "Manage combat, initiative and participant HP.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+    val backgroundTexture = if (isLightTheme) {
+        R.drawable.arcane_handmade_paper_background
+    } else {
+        R.drawable.ember_leather_background
+    }
 
-        if (uiState.errorMessage != null) {
-            Text(
-                text = uiState.errorMessage!!,
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodyMedium
-            )
-        }
+    val accentColor = MaterialTheme.colorScheme.secondary
 
-        if (uiState.isLoading || uiState.isLoadingHistoricalEncounter) {
-            CircularProgressIndicator(
-                modifier = Modifier.align(Alignment.CenterHorizontally)
-            )
+    val actionButtonColors = ButtonDefaults.buttonColors(
+        containerColor = if (isLightTheme) {
+            MaterialTheme.colorScheme.primary
         } else {
-            val historicalEncounter = uiState.historicalEncounter
+            MaterialTheme.colorScheme.secondary
+        },
+        contentColor = if (isLightTheme) {
+            MaterialTheme.colorScheme.onPrimary
+        } else {
+            MaterialTheme.colorScheme.onSecondary
+        }
+    )
 
-            if (historicalEncounter != null) {
+    Box(
+        modifier = modifier.fillMaxSize()
+    ) {
+        Image(
+            painter = painterResource(id = backgroundTexture),
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.Crop
+        )
 
-                // Displays the details of a previously completed encounter.
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    OutlinedButton(
-                        onClick = {
-                            viewModel.closeHistoricalEncounter()
-                        }
-                    ) {
-                        Text("Back")
-                    }
-                }
-
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
                 Text(
-                    text = historicalEncounter.name,
+                    text = "Encounter Tracker",
                     style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    color = accentColor
                 )
 
-                Surface(
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text(
-                        text = "COMPLETED",
-                        modifier = Modifier.padding(
-                            horizontal = 12.dp,
-                            vertical = 7.dp
-                        ),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer
-                    )
-                }
-
                 Text(
-                    text = historicalEncounter.completedAt?.let { timestamp ->
-                        "Completed ${SimpleDateFormat(
-                            "dd MMM yyyy, HH:mm",
-                            Locale.getDefault()
-                        ).format(Date(timestamp))}"
-                    } ?: "Completion date unavailable",
+                    text = "Manage combat, initiative and participant HP.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
 
-                Text(
-                    text = "Final Participants",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-
-                if (uiState.historicalCombatants.isEmpty()) {
-                    Text(
-                        text = "No participants were recorded for this encounter.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+            if (uiState.errorMessage != null) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.errorContainer
                     )
-                } else {
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        uiState.historicalCombatants.forEach { combatant ->
-                            HistoricalCombatantCard(
-                                combatant = combatant
-                            )
-                        }
-                    }
-                }
-
-                // Displays every roll saved against this completed encounter.
-                Text(
-                    text = "Roll History",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-
-                EncounterRollHistorySection(
-                    rolls = uiState.historicalRollHistory
-                )
-
-                OutlinedButton(
-                    onClick = {
-                        viewModel.closeHistoricalEncounter()
-                    },
-                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Back to Previous Encounters")
+                    Text(
+                        text = uiState.errorMessage!!,
+                        modifier = Modifier.padding(16.dp),
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
                 }
+            }
 
+            if (uiState.isLoading || uiState.isLoadingHistoricalEncounter) {
+                CircularProgressIndicator(
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                    color = accentColor
+                )
             } else {
-                val encounter = uiState.activeEncounter
+                val historicalEncounter = uiState.historicalEncounter
 
-                if (encounter == null) {
-                    Card(
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(20.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Text(
-                                text = "No Active Encounter",
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.SemiBold
-                            )
-
-                            Text(
-                                text = "Create an encounter to begin tracking combat."
-                            )
-
-                            Button(
-                                onClick = {
-                                    showCreateDialog = true
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text("Create Encounter")
-                            }
-                        }
-                    }
-
-                    if (uiState.encounters.isNotEmpty()) {
-                        Text(
-                            text = "Previous Encounters",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold
-                        )
-
-                        uiState.encounters
-                            .filter { !it.isActive }
-                            .forEach { previousEncounter ->
-                                Card(
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Column(
-                                        modifier = Modifier.padding(16.dp),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        Text(
-                                            text = previousEncounter.name,
-                                            fontWeight = FontWeight.Medium
-                                        )
-
-                                        Text(
-                                            text = previousEncounter.completedAt?.let { timestamp ->
-                                                "Completed ${SimpleDateFormat(
-                                                    "dd MMM yyyy, HH:mm",
-                                                    Locale.getDefault()
-                                                ).format(Date(timestamp))}"
-                                            } ?: "Completed encounter",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-
-                                        OutlinedButton(
-                                            onClick = {
-                                                viewModel.openPreviousEncounter(previousEncounter)
-                                            },
-                                            modifier = Modifier.fillMaxWidth()
-                                        ) {
-                                            Text("View Details")
-                                        }
-                                    }
-                                }
-                            }
-                    }
-                } else {
-                    val currentCombatant =
-                        uiState.combatants.getOrNull(encounter.currentTurnIndex)
-
+                if (historicalEncounter != null) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
-                            Text(
-                                text = encounter.name,
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold
-                            )
-
-                            Text(
-                                text = "Round ${encounter.roundNumber}",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-
-                        Surface(
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Text(
-                                text = "ACTIVE",
-                                modifier = Modifier.padding(
-                                    horizontal = 12.dp,
-                                    vertical = 7.dp
-                                ),
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                        }
-                    }
-
-                    if (currentCombatant != null) {
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.primaryContainer
-                            )
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Text(
-                                    text = "CURRENT TURN",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-
-                                Text(
-                                    text = currentCombatant.name,
-                                    style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                            }
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Button(
-                            onClick = {
-                                viewModel.advanceTurn()
-                            },
-                            modifier = Modifier.weight(1f),
-                            enabled = uiState.combatants.isNotEmpty() && !uiState.isSaving
-                        ) {
-                            Text("Next Turn")
-                        }
-
                         OutlinedButton(
                             onClick = {
-                                showAddEnemyDialog = true
-                            },
-                            modifier = Modifier.weight(1f),
-                            enabled = !uiState.isSaving
+                                viewModel.closeHistoricalEncounter()
+                            }
                         ) {
-                            Text("Add Enemy")
+                            Text("Back")
                         }
-
-                        IconButton(
-                            onClick = {
-                                // Automatically selects whoever's turn it currently is.
-                                if (currentCombatant != null) {
-                                    viewModel.selectCombatant(currentCombatant.id)
-                                    showSelectRollPurposeDialog = true
-                                }
-                            },
-                            enabled = currentCombatant != null && !uiState.isSaving
-                        ) {
-                            Text(
-                                text = "🎲",
-                                style = MaterialTheme.typography.headlineSmall
-                            )
-                        }
-                    }
-
-                    OutlinedButton(
-                        onClick = {
-                            viewModel.rollAllInitiative()
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        enabled = uiState.combatants.isNotEmpty() && !uiState.isSaving
-                    ) {
-                        Text(if (uiState.isSaving) "Rolling Initiative..." else "Roll All Initiative")
                     }
 
                     Text(
-                        text = "Initiative Order",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
+                        text = historicalEncounter.name,
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = accentColor
                     )
 
-                    if (uiState.combatants.isEmpty()) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
                         Text(
-                            text = "No participants have been added yet.",
+                            text = "COMPLETED",
+                            modifier = Modifier.padding(
+                                horizontal = 12.dp,
+                                vertical = 7.dp
+                            ),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                    }
+
+                    Text(
+                        text = historicalEncounter.completedAt?.let { timestamp ->
+                            "Completed ${SimpleDateFormat(
+                                "dd MMM yyyy, HH:mm",
+                                Locale.getDefault()
+                            ).format(Date(timestamp))}"
+                        } ?: "Completion date unavailable",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    Text(
+                        text = "Final Participants",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = accentColor
+                    )
+
+                    if (uiState.historicalCombatants.isEmpty()) {
+                        Text(
+                            text = "No participants were recorded for this encounter.",
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     } else {
                         Column(
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            uiState.combatants.forEach { combatant ->
-                                CombatantCard(
-                                    combatant = combatant,
-                                    isCurrentTurn = combatant.id == currentCombatant?.id,
-                                    onInitiativeChanged = { initiative ->
-                                        viewModel.updateInitiative(
-                                            combatantId = combatant.id,
-                                            initiative = initiative
-                                        )
-                                    },
-                                    onHitPointsChanged = { hp ->
-                                        viewModel.updateHitPoints(
-                                            combatantId = combatant.id,
-                                            currentHp = hp
-                                        )
-                                    }
+                            uiState.historicalCombatants.forEach { combatant ->
+                                HistoricalCombatantCard(
+                                    combatant = combatant
                                 )
                             }
                         }
                     }
 
+                    Text(
+                        text = "Roll History",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = accentColor
+                    )
+
+                    EncounterRollHistorySection(
+                        rolls = uiState.historicalRollHistory
+                    )
+
                     OutlinedButton(
                         onClick = {
-                            showEndEncounterDialog = true
+                            viewModel.closeHistoricalEncounter()
                         },
-                        modifier = Modifier.fillMaxWidth(),
-                        enabled = !uiState.isSaving
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("End Encounter")
+                        Text("Back to Previous Encounters")
                     }
+                } else {
+                    val encounter = uiState.activeEncounter
 
-                    // Displays all saved rolls for the current encounter.
-                    EncounterRollHistorySection(
-                        rolls = uiState.encounterRollHistory
-                    )
+                    if (encounter == null) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(18.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = themedCardContainerColor()
+                            ),
+                            border = BorderStroke(
+                                1.dp,
+                                themedCardOutlineColor()
+                            )
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(20.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Text(
+                                    text = "No Active Encounter",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = accentColor
+                                )
+
+                                Text(
+                                    text = "Create an encounter to begin tracking combat.",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+
+                                Button(
+                                    onClick = {
+                                        showCreateDialog = true
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = actionButtonColors
+                                ) {
+                                    Text("Create Encounter")
+                                }
+                            }
+                        }
+
+                        if (uiState.encounters.isNotEmpty()) {
+                            Text(
+                                text = "Previous Encounters",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = accentColor
+                            )
+
+                            uiState.encounters
+                                .filter { !it.isActive }
+                                .forEach { previousEncounter ->
+                                    Card(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(16.dp),
+                                        colors = CardDefaults.cardColors(
+                                            containerColor = themedCardContainerColor()
+                                        ),
+                                        border = BorderStroke(
+                                            1.dp,
+                                            themedCardOutlineColor()
+                                        )
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(16.dp),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Text(
+                                                text = previousEncounter.name,
+                                                fontWeight = FontWeight.Medium,
+                                                color = accentColor
+                                            )
+
+                                            Text(
+                                                text = previousEncounter.completedAt?.let { timestamp ->
+                                                    "Completed ${SimpleDateFormat(
+                                                        "dd MMM yyyy, HH:mm",
+                                                        Locale.getDefault()
+                                                    ).format(Date(timestamp))}"
+                                                } ?: "Completed encounter",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+
+                                            OutlinedButton(
+                                                onClick = {
+                                                    viewModel.openPreviousEncounter(previousEncounter)
+                                                },
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) {
+                                                Text("View Details")
+                                            }
+                                        }
+                                    }
+                                }
+                        }
+                    } else {
+                        val currentCombatant =
+                            uiState.combatants.getOrNull(encounter.currentTurnIndex)
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                Text(
+                                    text = encounter.name,
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = accentColor
+                                )
+
+                                Text(
+                                    text = "Round ${encounter.roundNumber}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = accentColor
+                                )
+                            }
+
+                            Surface(
+                                color = MaterialTheme.colorScheme.secondaryContainer,
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Text(
+                                    text = "ACTIVE",
+                                    modifier = Modifier.padding(
+                                        horizontal = 12.dp,
+                                        vertical = 7.dp
+                                    ),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                                )
+                            }
+                        }
+
+                        if (currentCombatant != null) {
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(18.dp),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.secondaryContainer
+                                ),
+                                border = BorderStroke(
+                                    1.dp,
+                                    accentColor
+                                )
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        text = "CURRENT TURN",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                                    )
+
+                                    Text(
+                                        text = currentCombatant.name,
+                                        style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                                    )
+                                }
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Button(
+                                onClick = {
+                                    viewModel.advanceTurn()
+                                },
+                                modifier = Modifier.weight(1f),
+                                enabled = uiState.combatants.isNotEmpty() && !uiState.isSaving,
+                                colors = actionButtonColors
+                            ) {
+                                Text("Next Turn")
+                            }
+
+                            OutlinedButton(
+                                onClick = {
+                                    showAddEnemyDialog = true
+                                },
+                                modifier = Modifier.weight(1f),
+                                enabled = !uiState.isSaving
+                            ) {
+                                Text("Add Enemy")
+                            }
+
+                            IconButton(
+                                onClick = {
+                                    if (currentCombatant != null) {
+                                        viewModel.selectCombatant(currentCombatant.id)
+                                        showSelectRollPurposeDialog = true
+                                    }
+                                },
+                                enabled = currentCombatant != null && !uiState.isSaving
+                            ) {
+                                Text(
+                                    text = "🎲",
+                                    style = MaterialTheme.typography.headlineSmall
+                                )
+                            }
+                        }
+
+                        OutlinedButton(
+                            onClick = {
+                                viewModel.rollAllInitiative()
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = uiState.combatants.isNotEmpty() && !uiState.isSaving
+                        ) {
+                            Text(
+                                if (uiState.isSaving) {
+                                    "Rolling Initiative..."
+                                } else {
+                                    "Roll All Initiative"
+                                }
+                            )
+                        }
+
+                        Text(
+                            text = "Initiative Order",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = accentColor
+                        )
+
+                        if (uiState.combatants.isEmpty()) {
+                            Text(
+                                text = "No participants have been added yet.",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        } else {
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                uiState.combatants.forEach { combatant ->
+                                    CombatantCard(
+                                        combatant = combatant,
+                                        isCurrentTurn = combatant.id == currentCombatant?.id,
+                                        onInitiativeChanged = { initiative ->
+                                            viewModel.updateInitiative(
+                                                combatantId = combatant.id,
+                                                initiative = initiative
+                                            )
+                                        },
+                                        onHitPointsChanged = { hp ->
+                                            viewModel.updateHitPoints(
+                                                combatantId = combatant.id,
+                                                currentHp = hp
+                                            )
+                                        }
+                                    )
+                                }
+                            }
+                        }
+
+                        OutlinedButton(
+                            onClick = {
+                                showEndEncounterDialog = true
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !uiState.isSaving
+                        ) {
+                            Text("End Encounter")
+                        }
+
+                        EncounterRollHistorySection(
+                            rolls = uiState.encounterRollHistory
+                        )
+                    }
                 }
             }
         }
@@ -555,8 +643,13 @@ private fun HistoricalCombatantCard(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+            containerColor = themedCardContainerColor()
+        ),
+        border = BorderStroke(
+            1.dp,
+            themedCardOutlineColor()
         )
     ) {
         Column(
@@ -587,7 +680,8 @@ private fun HistoricalCombatantCard(
                 Text(
                     text = "${combatant.currentHp} / ${combatant.maxHp} HP",
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.secondary
                 )
             }
 

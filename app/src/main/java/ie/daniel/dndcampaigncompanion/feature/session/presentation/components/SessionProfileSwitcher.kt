@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import ie.daniel.dndcampaigncompanion.data.local.entity.CampaignRole
+import ie.daniel.dndcampaigncompanion.ui.theme.themedAccentColor
 
 /**
  * Contains the information needed to display a campaign profile
@@ -42,9 +43,11 @@ fun SessionProfileSwitcher(
     TextButton(
         onClick = {
             isMenuExpanded = true
-        }
-    ) {
-        Text("👤 $selectedUsername ▾")
+        }) {
+        Text(
+            text = "👤 $selectedUsername ▾",
+            color = themedAccentColor()
+        )
     }
 
     DropdownMenu(
@@ -57,13 +60,16 @@ fun SessionProfileSwitcher(
             DropdownMenuItem(
                 text = {
                     Column {
-                        Text(profile.username)
+                        Text(
+                            text = profile.username,
+                            color = themedAccentColor()
+                        )
 
                         profile.characterName?.let { characterName ->
                             Text(
                                 text = characterName,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.secondary
+                                color = themedAccentColor()
                             )
                         }
 
@@ -73,7 +79,7 @@ fun SessionProfileSwitcher(
                                 CampaignRole.PLAYER -> "Player"
                             },
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary
+                            color = themedAccentColor()
                         )
                     }
                 },

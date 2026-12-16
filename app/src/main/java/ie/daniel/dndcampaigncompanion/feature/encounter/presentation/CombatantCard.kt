@@ -1,5 +1,6 @@
 package ie.daniel.dndcampaigncompanion.feature.encounter.presentation
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,10 +11,10 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,6 +27,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import ie.daniel.dndcampaigncompanion.data.local.entity.EncounterCombatantEntity
+import ie.daniel.dndcampaigncompanion.ui.theme.themedCardContainerColor
+import ie.daniel.dndcampaigncompanion.ui.theme.themedCardOutlineColor
+import ie.daniel.dndcampaigncompanion.ui.theme.themedPrimaryActionColor
+import ie.daniel.dndcampaigncompanion.ui.theme.themedPrimaryActionContentColor
 
 @Composable
 fun CombatantCard(
@@ -52,7 +57,15 @@ fun CombatantCard(
             containerColor = if (isCurrentTurn) {
                 MaterialTheme.colorScheme.secondaryContainer
             } else {
-                MaterialTheme.colorScheme.surfaceContainer
+                themedCardContainerColor()
+            }
+        ),
+        border = BorderStroke(
+            1.dp,
+            if (isCurrentTurn) {
+                MaterialTheme.colorScheme.secondary
+            } else {
+                themedCardOutlineColor()
             }
         )
     ) {
@@ -71,7 +84,8 @@ fun CombatantCard(
                     Text(
                         text = combatant.name,
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.secondary
                     )
 
                     Text(
@@ -90,7 +104,7 @@ fun CombatantCard(
                         text = "TURN",
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
+                        color = MaterialTheme.colorScheme.secondary
                     )
                 }
             }
@@ -121,7 +135,11 @@ fun CombatantCard(
                     onClick = {
                         initiativeText.toIntOrNull()?.let(onInitiativeChanged)
                     },
-                    enabled = initiativeText.toIntOrNull() != null
+                    enabled = initiativeText.toIntOrNull() != null,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = themedPrimaryActionColor(),
+                        contentColor = themedPrimaryActionContentColor()
+                    )
                 ) {
                     Text("Save")
                 }
@@ -134,7 +152,8 @@ fun CombatantCard(
             ) {
                 Text(
                     text = "HP: ${combatant.currentHp} / ${combatant.maxHp}",
-                    fontWeight = FontWeight.Medium
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.secondary
                 )
 
                 TextButton(
@@ -142,7 +161,10 @@ fun CombatantCard(
                         showHpEditor = !showHpEditor
                     }
                 ) {
-                    Text(if (showHpEditor) "Cancel" else "Update HP")
+                    Text(
+                        text = if (showHpEditor) "Cancel" else "Update HP",
+                        color = MaterialTheme.colorScheme.secondary
+                    )
                 }
             }
 
@@ -175,7 +197,11 @@ fun CombatantCard(
                             showHpEditor = false
                         },
                         enabled = hpText.toIntOrNull() != null &&
-                                hpText.toIntOrNull()!! <= combatant.maxHp
+                                hpText.toIntOrNull()!! <= combatant.maxHp,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = themedPrimaryActionColor(),
+                            contentColor = themedPrimaryActionContentColor()
+                        )
                     ) {
                         Text("Save")
                     }

@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -51,7 +52,9 @@ fun SelectRollPurposeDialog(
                     "Select Roll Purpose"
                 } else {
                     selectedPurpose!!
-                }
+                },
+                color = MaterialTheme.colorScheme.secondary,
+                fontWeight = FontWeight.Bold
             )
         },
         text = {
@@ -82,7 +85,8 @@ fun SelectRollPurposeDialog(
                         ) {
                             Text(
                                 text = purpose,
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.fillMaxWidth(),
+                                color = MaterialTheme.colorScheme.secondary
                             )
                         }
                     }
@@ -105,7 +109,8 @@ fun SelectRollPurposeDialog(
                         ) {
                             Text(
                                 text = ability,
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.fillMaxWidth(),
+                                color = MaterialTheme.colorScheme.secondary
                             )
                         }
                     }
@@ -115,7 +120,10 @@ fun SelectRollPurposeDialog(
                             selectedPurpose = null
                         }
                     ) {
-                        Text("Back")
+                        Text(
+                            text = "Back",
+                            color = MaterialTheme.colorScheme.secondary
+                        )
                     }
                 }
             }
@@ -125,7 +133,10 @@ fun SelectRollPurposeDialog(
             TextButton(
                 onClick = onDismiss
             ) {
-                Text("Cancel")
+                Text(
+                    text = "Cancel",
+                    color = MaterialTheme.colorScheme.secondary
+                )
             }
         }
     )

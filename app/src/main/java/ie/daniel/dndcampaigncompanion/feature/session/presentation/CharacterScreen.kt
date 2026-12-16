@@ -19,6 +19,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -29,6 +30,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import ie.daniel.dndcampaigncompanion.R
+import ie.daniel.dndcampaigncompanion.ui.theme.themedCardContainerColor
+import ie.daniel.dndcampaigncompanion.ui.theme.themedCardOutlineColor
+import ie.daniel.dndcampaigncompanion.ui.theme.themedTextButtonColor
 
 @Composable
 fun CharacterScreen(
@@ -75,7 +79,12 @@ fun CharacterScreen(
                     verticalArrangement = Arrangement.Center
                 ) {
                     if (onBack != null) {
-                        TextButton(onClick = onBack) {
+                        TextButton(
+                            onClick = onBack,
+                            colors = ButtonDefaults.textButtonColors(
+                                contentColor = themedTextButtonColor()
+                            )
+                        ) {
                             Text("← Back to Party")
                         }
                     }
@@ -100,7 +109,12 @@ fun CharacterScreen(
                     verticalArrangement = Arrangement.Center
                 ) {
                     if (onBack != null) {
-                        TextButton(onClick = onBack) {
+                        TextButton(
+                            onClick = onBack,
+                            colors = ButtonDefaults.textButtonColors(
+                                contentColor = themedTextButtonColor()
+                            )
+                        ) {
                             Text("← Back to Party")
                         }
                     }
@@ -128,7 +142,12 @@ fun CharacterScreen(
                     // Gives the DM a way to return to the Party list.
                     if (onBack != null) {
                         item {
-                            TextButton(onClick = onBack) {
+                            TextButton(
+                                onClick = onBack,
+                                colors = ButtonDefaults.textButtonColors(
+                                    contentColor = themedTextButtonColor()
+                                )
+                            ) {
                                 Text("← Back to Party")
                             }
                         }
@@ -140,11 +159,11 @@ fun CharacterScreen(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(20.dp),
                             colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant
+                                containerColor = themedCardContainerColor()
                             ),
                             border = BorderStroke(
                                 1.dp,
-                                MaterialTheme.colorScheme.outline
+                                themedCardOutlineColor()
                             )
                         ) {
                             Column(
@@ -247,11 +266,11 @@ private fun CharacterBackgroundSection(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
+            containerColor = themedCardContainerColor()
         ),
         border = BorderStroke(
             1.dp,
-            MaterialTheme.colorScheme.outlineVariant
+            themedCardOutlineColor()
         )
     ) {
         Column(

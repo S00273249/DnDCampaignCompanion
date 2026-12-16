@@ -1,10 +1,12 @@
 package ie.daniel.dndcampaigncompanion.feature.encounter.presentation
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -15,6 +17,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ie.daniel.dndcampaigncompanion.data.local.entity.DiceRollEntity
+import ie.daniel.dndcampaigncompanion.ui.theme.themedCardContainerColor
+import ie.daniel.dndcampaigncompanion.ui.theme.themedCardOutlineColor
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -32,15 +36,29 @@ fun EncounterRollHistorySection(
         Text(
             text = "Encounter Roll History",
             style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.secondary
         )
 
         if (rolls.isEmpty()) {
-            Text(
-                text = "No rolls have been recorded for this encounter yet.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = themedCardContainerColor()
+                ),
+                border = BorderStroke(
+                    1.dp,
+                    themedCardOutlineColor()
+                )
+            ) {
+                Text(
+                    text = "No rolls have been recorded for this encounter yet.",
+                    modifier = Modifier.padding(16.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         } else {
             rolls.forEach { roll ->
                 EncounterRollHistoryCard(roll = roll)
@@ -59,8 +77,13 @@ private fun EncounterRollHistoryCard(
 
     Card(
         modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer
+            containerColor = themedCardContainerColor()
+        ),
+        border = BorderStroke(
+            1.dp,
+            themedCardOutlineColor()
         )
     ) {
         Column(
@@ -95,7 +118,7 @@ private fun EncounterRollHistoryCard(
                         text = roll.total.toString(),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
+                        color = MaterialTheme.colorScheme.secondary
                     )
 
                     Text(

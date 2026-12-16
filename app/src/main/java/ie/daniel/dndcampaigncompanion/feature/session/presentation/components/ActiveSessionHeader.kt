@@ -3,11 +3,13 @@ package ie.daniel.dndcampaigncompanion.feature.session.presentation.components
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -21,6 +23,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import ie.daniel.dndcampaigncompanion.R
 import ie.daniel.dndcampaigncompanion.data.local.entity.CampaignRole
+import ie.daniel.dndcampaigncompanion.ui.theme.themedAccentColor
 
 /**
  * Displays the shared header for the active session.
@@ -41,8 +44,10 @@ fun ActiveSessionHeader(
     val configuration = LocalConfiguration.current
     val isLandscape = configuration.screenWidthDp > configuration.screenHeightDp
 
-    // Selects the appropriate decorative header for the active theme.
+    // Detects the active theme to select the appropriate header texture.
     val isLightTheme = MaterialTheme.colorScheme.background.luminance() > 0.5f
+
+    // Selects the appropriate decorative header for the active theme.
     val headerImage = if (isLightTheme) {
         R.drawable.ornate_antique_parchment_banner
     } else {
@@ -76,7 +81,7 @@ fun ActiveSessionHeader(
             verticalAlignment = Alignment.CenterVertically
         ) {
             // Displays the session title and the selected user's campaign role.
-            androidx.compose.foundation.layout.Column(
+            Column(
                 modifier = Modifier.weight(1f)
             ) {
                 Text(
@@ -99,7 +104,7 @@ fun ActiveSessionHeader(
                     } else {
                         MaterialTheme.typography.labelMedium
                     },
-                    color = MaterialTheme.colorScheme.primary
+                    color = themedAccentColor()
                 )
             }
 
@@ -113,18 +118,21 @@ fun ActiveSessionHeader(
             TextButton(
                 onClick = onExitSession,
                 contentPadding = if (isLandscape) {
-                    androidx.compose.foundation.layout.PaddingValues(
+                    PaddingValues(
                         horizontal = 6.dp,
                         vertical = 0.dp
                     )
                 } else {
-                    androidx.compose.foundation.layout.PaddingValues(
+                    PaddingValues(
                         horizontal = 12.dp,
                         vertical = 8.dp
                     )
                 }
             ) {
-                Text("← Exit")
+                Text(
+                    text = "← Exit",
+                    color = themedAccentColor()
+                )
             }
         }
     }
