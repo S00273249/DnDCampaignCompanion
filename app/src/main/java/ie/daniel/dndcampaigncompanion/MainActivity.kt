@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.rememberNavController
+import ie.daniel.dndcampaigncompanion.data.local.ThemePreference
 import ie.daniel.dndcampaigncompanion.feature.campaign.presentation.CampaignViewModel
 import ie.daniel.dndcampaigncompanion.feature.campaign.presentation.CampaignViewModelFactory
 import ie.daniel.dndcampaigncompanion.feature.character.presentation.CharacterViewModel
@@ -28,6 +29,8 @@ import ie.daniel.dndcampaigncompanion.feature.session.presentation.SessionViewMo
 import ie.daniel.dndcampaigncompanion.feature.session.presentation.SessionViewModelFactory
 import ie.daniel.dndcampaigncompanion.feature.settings.presentation.NotificationSettingsViewModel
 import ie.daniel.dndcampaigncompanion.feature.settings.presentation.NotificationSettingsViewModelFactory
+import ie.daniel.dndcampaigncompanion.feature.settings.presentation.ThemeSettingsViewModel
+import ie.daniel.dndcampaigncompanion.feature.settings.presentation.ThemeSettingsViewModelFactory
 import ie.daniel.dndcampaigncompanion.navigation.AppNavigation
 import ie.daniel.dndcampaigncompanion.navigation.Screen
 import ie.daniel.dndcampaigncompanion.ui.theme.DnDCampaignCompanionTheme
@@ -54,7 +57,21 @@ class MainActivity : ComponentActivity() {
 
         // Sets up the Jetpack Compose interface using the application's theme.
         setContent {
-            DnDCampaignCompanionTheme {
+
+            // Observes the saved application theme preference.
+            // Automatic temporarily defaults to Ember until the ambient light sensor
+            // is implemented in Phase 3.
+            val themePreference by appContainer.activeProfileDataStore
+                .themePreference.collectAsState(
+                    initial = ThemePreference.AUTOMATIC
+                )
+
+            // Determines whether the dark Ember theme should be displayed.
+            val darkTheme = themePreference != ThemePreference.LIGHT
+
+            DnDCampaignCompanionTheme(
+                darkTheme = darkTheme
+            ) {
 
                 // Creates and remembers the navigation controller.
                 // This manages navigation between the application's screens.
@@ -136,6 +153,16 @@ class MainActivity : ComponentActivity() {
                         )
                     )
 
+                // Creates the theme settings ViewModel and provides
+                // access to the saved application theme preference.
+                val themeSettingsViewModel: ThemeSettingsViewModel =
+                    viewModel(
+                        factory = ThemeSettingsViewModelFactory(
+                            activeProfileDataStore =
+                                appContainer.activeProfileDataStore
+                        )
+                    )
+
                 // Observes the profile ViewModel's UI state.
                 // The by keyword allows the current state to be accessed directly
                 // and automatically updated when the ViewModel emits new values.
@@ -187,7 +214,7 @@ class MainActivity : ComponentActivity() {
                     } else {
 
                         // Checks whether the selected active profile exists
-                        // in the list of profiles retrieved by the ViewModel.
+                        // in the list of profiles retrieved by the database and DataStore.
                         val hasValidActiveProfile =
                             profileUiState.profiles.any {
                                 it.id == profileUiState.activeProfileId
@@ -215,6 +242,8 @@ class MainActivity : ComponentActivity() {
                             sessionViewModel = sessionViewModel,
                             notificationSettingsViewModel =
                                 notificationSettingsViewModel,
+                            themeSettingsViewModel =
+                                themeSettingsViewModel,
                             startDestination = startDestination,
                             modifier = Modifier.padding(innerPadding)
                         )

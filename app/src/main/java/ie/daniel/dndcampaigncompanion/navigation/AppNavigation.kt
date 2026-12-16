@@ -40,6 +40,8 @@ import ie.daniel.dndcampaigncompanion.feature.session.presentation.SessionViewMo
 import ie.daniel.dndcampaigncompanion.feature.session.presentation.SessionsScreen
 import ie.daniel.dndcampaigncompanion.feature.settings.presentation.NotificationSettingsScreen
 import ie.daniel.dndcampaigncompanion.feature.settings.presentation.NotificationSettingsViewModel
+import ie.daniel.dndcampaigncompanion.feature.settings.presentation.ThemeSettingsScreen
+import ie.daniel.dndcampaigncompanion.feature.settings.presentation.ThemeSettingsViewModel
 
 /**
  * Sets up navigation between the different screens in the application.
@@ -56,6 +58,7 @@ fun AppNavigation(
     characterViewModel: CharacterViewModel,
     sessionViewModel: SessionViewModel,
     notificationSettingsViewModel: NotificationSettingsViewModel,
+    themeSettingsViewModel: ThemeSettingsViewModel,
     startDestination: String = Screen.PROFILE_SELECTION,
     modifier: Modifier = Modifier
 ) {
@@ -176,6 +179,9 @@ fun AppNavigation(
                 },
                 onManageNotifications = {
                     navController.navigate(Screen.NOTIFICATION_SETTINGS)
+                },
+                onManageThemePreference = {
+                    navController.navigate(Screen.THEME_SETTINGS)
                 }
             )
         }
@@ -184,6 +190,16 @@ fun AppNavigation(
         composable(Screen.NOTIFICATION_SETTINGS) {
             NotificationSettingsScreen(
                 viewModel = notificationSettingsViewModel,
+                onBack = {
+                    navController.popBackStack()
+                }
+            )
+        }
+
+        // Displays the global application theme settings screen.
+        composable(Screen.THEME_SETTINGS) {
+            ThemeSettingsScreen(
+                viewModel = themeSettingsViewModel,
                 onBack = {
                     navController.popBackStack()
                 }

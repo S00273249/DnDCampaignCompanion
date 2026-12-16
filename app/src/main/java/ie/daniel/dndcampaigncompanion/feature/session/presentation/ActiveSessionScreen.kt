@@ -20,7 +20,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ie.daniel.dndcampaigncompanion.DndCampaignApplication
 import ie.daniel.dndcampaigncompanion.data.local.entity.CampaignRole
@@ -265,10 +264,6 @@ fun ActiveSessionScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
-                    .padding(
-                        horizontal = if (isLandscape) 12.dp else 16.dp,
-                        vertical = if (isLandscape) 0.dp else 2.dp
-                    )
             ) {
                 ActiveSessionHeader(
                     sessionTitle = session?.title ?: "Active Session",

@@ -35,7 +35,8 @@ fun CampaignsScreen(
     onCreateCampaign: () -> Unit,
     onCampaignSelected: (String) -> Unit,
     onOpenCharacters: () -> Unit,
-    onManageNotifications: () -> Unit
+    onManageNotifications: () -> Unit,
+    onManageThemePreference: () -> Unit
 ) {
     // Observes campaign and profile information from their respective ViewModels.
     val campaignState by campaignViewModel.uiState.collectAsState()
@@ -197,6 +198,14 @@ fun CampaignsScreen(
             modifier = Modifier.fillMaxWidth()
         ) {
             Text("Manage Notifications")
+        }
+
+        // Opens the global application theme settings.
+        Button(
+            onClick = onManageThemePreference,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Manage Theme Preference")
         }
     }
 }

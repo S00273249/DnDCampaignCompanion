@@ -15,10 +15,22 @@ private val Context.dataStore by preferencesDataStore(
 )
 
 /**
+ * Available application theme preferences.
+ *
+ * AUTOMATIC will use the ambient light sensor once that functionality
+ * is implemented. Until then, it will use the default dark theme.
+ */
+enum class ThemePreference {
+    AUTOMATIC,
+    LIGHT,
+    DARK
+}
+
+/**
  * Handles storing and retrieving application preferences.
  *
- * DataStore is used to save the currently active user profile
- * and the user's notification reminder preferences.
+ * DataStore is used to save the currently active user profile,
+ * notification reminder preferences and application theme preference.
  */
 class ActiveProfileDataStore(
     private val context: Context
@@ -26,12 +38,10 @@ class ActiveProfileDataStore(
 
     companion object {
         // Key used to store and retrieve the active profile ID in DataStore.
-        // stringPreferencesKey means the stored value will be a String.
         private val ACTIVE_PROFILE_ID =
             stringPreferencesKey("active_profile_id")
 
         // Keys used to store the user's session reminder preferences.
-        // booleanPreferencesKey means each setting stores true or false.
         private val REMINDER_24_HOURS =
             booleanPreferencesKey("reminder_24_hours")
 
@@ -43,11 +53,13 @@ class ActiveProfileDataStore(
 
         private val REMINDER_15_MINUTES =
             booleanPreferencesKey("reminder_15_minutes")
+
+        // Key used to store the selected application theme preference.
+        private val THEME_PREFERENCE =
+            stringPreferencesKey("theme_preference")
     }
 
     // Observes the currently active profile ID from DataStore.
-    // map extracts only the value associated with ACTIVE_PROFILE_ID
-    // instead of returning all stored preferences.
     // Returns null if no active profile ID has been saved.
     val activeProfileId: Flow<String?> =
         context.dataStore.data.map { preferences ->
@@ -66,6 +78,18 @@ class ActiveProfileDataStore(
             )
         }
 
+    // Observes the selected application theme preference.
+    // Automatic is used by default if no preference has been saved.
+    val themePreference: Flow<ThemePreference> =
+        context.dataStore.data.map { preferences ->
+            preferences[THEME_PREFERENCE]
+                ?.let { savedPreference ->
+                    runCatching {
+                        ThemePreference.valueOf(savedPreference)
+                    }.getOrNull()
+                } ?: ThemePreference.AUTOMATIC
+        }
+
     // Saves the selected profile ID.
     // This allows the app to remember which profile was last active.
     suspend fun setActiveProfile(profileId: String) {
@@ -75,7 +99,6 @@ class ActiveProfileDataStore(
     }
 
     // Removes the active profile ID from DataStore.
-    // After this, activeProfileId will emit null because no profile is saved.
     suspend fun clearActiveProfile() {
         context.dataStore.edit { preferences ->
             preferences.remove(ACTIVE_PROFILE_ID)
@@ -107,6 +130,13 @@ class ActiveProfileDataStore(
     suspend fun setReminder15Minutes(enabled: Boolean) {
         context.dataStore.edit { preferences ->
             preferences[REMINDER_15_MINUTES] = enabled
+        }
+    }
+
+    // Saves the user's selected application theme preference.
+    suspend fun setThemePreference(preference: ThemePreference) {
+        context.dataStore.edit { preferences ->
+            preferences[THEME_PREFERENCE] = preference.name
         }
     }
 }

@@ -1,53 +1,91 @@
 package ie.daniel.dndcampaigncompanion.ui.theme
 
-import android.app.Activity
-import android.os.Build
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
 
-private val DarkColorScheme = darkColorScheme(
-    primary = Purple80,
-    secondary = PurpleGrey80,
-    tertiary = Pink80
+/**
+ * Ember dark theme colour scheme.
+ */
+private val EmberColorScheme = darkColorScheme(
+    primary = EmberColors.Primary,
+    onPrimary = EmberColors.Text,
+    primaryContainer = EmberColors.SurfaceVariant,
+    onPrimaryContainer = EmberColors.Text,
+
+    secondary = EmberColors.Gold,
+    onSecondary = EmberColors.Background,
+    secondaryContainer = EmberColors.SurfaceVariant,
+    onSecondaryContainer = EmberColors.Gold,
+
+    tertiary = EmberColors.GoldMuted,
+    onTertiary = EmberColors.Background,
+
+    background = EmberColors.Background,
+    onBackground = EmberColors.Text,
+
+    surface = EmberColors.Surface,
+    onSurface = EmberColors.Text,
+
+    surfaceVariant = EmberColors.SurfaceVariant,
+    onSurfaceVariant = EmberColors.TextSecondary,
+
+    outline = EmberColors.Outline,
+    outlineVariant = EmberColors.SurfaceVariant,
+
+    error = EmberColors.Error,
+    onError = EmberColors.Text
 )
 
-private val LightColorScheme = lightColorScheme(
-    primary = Purple40,
-    secondary = PurpleGrey40,
-    tertiary = Pink40
+/**
+ * Arcane light theme colour scheme.
+ */
+private val ArcaneColorScheme = lightColorScheme(
+    primary = ArcaneColors.Primary,
+    onPrimary = ArcaneColors.Surface,
+    primaryContainer = ArcaneColors.SurfaceVariant,
+    onPrimaryContainer = ArcaneColors.Text,
 
-    /* Other default colors to override
-    background = Color(0xFFFFFBFE),
-    surface = Color(0xFFFFFBFE),
-    onPrimary = Color.White,
-    onSecondary = Color.White,
-    onTertiary = Color.White,
-    onBackground = Color(0xFF1C1B1F),
-    onSurface = Color(0xFF1C1B1F),
-    */
+    secondary = ArcaneColors.Gold,
+    onSecondary = ArcaneColors.Surface,
+    secondaryContainer = ArcaneColors.SurfaceVariant,
+    onSecondaryContainer = ArcaneColors.Text,
+
+    tertiary = ArcaneColors.GoldMuted,
+    onTertiary = ArcaneColors.Text,
+
+    background = ArcaneColors.Background,
+    onBackground = ArcaneColors.Text,
+
+    surface = ArcaneColors.Surface,
+    onSurface = ArcaneColors.Text,
+
+    surfaceVariant = ArcaneColors.SurfaceVariant,
+    onSurfaceVariant = ArcaneColors.TextSecondary,
+
+    outline = ArcaneColors.Outline,
+    outlineVariant = ArcaneColors.SurfaceVariant,
+
+    error = ArcaneColors.Error,
+    onError = ArcaneColors.Surface
 )
 
+/**
+ * Application-wide theme.
+ *
+ * Dynamic Android colours are deliberately not used because
+ * the application has its own established visual identity.
+ */
 @Composable
 fun DnDCampaignCompanionTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-    // Dynamic color is available on Android 12+
-    dynamicColor: Boolean = true,
+    darkTheme: Boolean = true,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-
-        darkTheme -> DarkColorScheme
-        else -> LightColorScheme
+    val colorScheme = if (darkTheme) {
+        EmberColorScheme
+    } else {
+        ArcaneColorScheme
     }
 
     MaterialTheme(

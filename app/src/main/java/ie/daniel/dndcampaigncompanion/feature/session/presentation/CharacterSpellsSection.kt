@@ -1,5 +1,6 @@
 package ie.daniel.dndcampaigncompanion.feature.session.presentation
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -7,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -30,18 +32,21 @@ fun CharacterSpellsSection(
     }
 
     // Controls whether the add/edit spell dialog is visible.
-    var showSpellDialog by remember { mutableStateOf(false) }
+    var showSpellDialog by remember {
+        mutableStateOf(false)
+    }
 
     Column(
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                "Spells",
-                style = MaterialTheme.typography.titleLarge
+                text = "Spells",
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onBackground
             )
 
             // Clears the selected spell so the dialog opens in add mode.
@@ -58,36 +63,47 @@ fun CharacterSpellsSection(
         // Displays a message when the character has no spells.
         if (spells.isEmpty()) {
             Text(
-                "No spells have been added.",
+                text = "No spells have been added.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         } else {
-            // Creates a separate card for every spell.
+            // Creates a separate themed card for every spell.
             spells.forEach { spell ->
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant
+                    ),
+                    border = BorderStroke(
+                        1.dp,
+                        MaterialTheme.colorScheme.outlineVariant
+                    )
                 ) {
                     Column(
-                        modifier = Modifier.padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            spell.name,
-                            style = MaterialTheme.typography.titleMedium
+                            text = spell.name,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
 
                         // Only displays a description when one has been provided.
                         spell.description?.takeIf { it.isNotBlank() }?.let {
                             Text(
-                                it,
-                                style = MaterialTheme.typography.bodySmall
+                                text = it,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
 
                         Row(
-                            horizontalArrangement = Arrangement.End,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End
                         ) {
                             // Selects this spell and opens the dialog with its existing values.
                             TextButton(
@@ -105,7 +121,10 @@ fun CharacterSpellsSection(
                                     viewModel.deleteSpell(spell)
                                 }
                             ) {
-                                Text("Delete")
+                                Text(
+                                    text = "Delete",
+                                    color = MaterialTheme.colorScheme.error
+                                )
                             }
                         }
                     }
@@ -118,7 +137,9 @@ fun CharacterSpellsSection(
     if (showSpellDialog) {
         SpellDialog(
             existingSpell = selectedSpell,
-            onDismiss = { showSpellDialog = false },
+            onDismiss = {
+                showSpellDialog = false
+            },
             onSave = { name, description ->
                 val existing = selectedSpell
 

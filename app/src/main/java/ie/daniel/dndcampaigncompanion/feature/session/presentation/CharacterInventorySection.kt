@@ -1,5 +1,6 @@
 package ie.daniel.dndcampaigncompanion.feature.session.presentation
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -7,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -30,18 +32,21 @@ fun CharacterInventorySection(
     }
 
     // Controls whether the add/edit inventory dialog is visible.
-    var showInventoryDialog by remember { mutableStateOf(false) }
+    var showInventoryDialog by remember {
+        mutableStateOf(false)
+    }
 
     Column(
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                "Inventory",
-                style = MaterialTheme.typography.titleLarge
+                text = "Inventory",
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onBackground
             )
 
             // Clears the selected item so the dialog opens in add mode.
@@ -58,57 +63,68 @@ fun CharacterInventorySection(
         // Displays a message when the character has no inventory items.
         if (inventory.isEmpty()) {
             Text(
-                "No inventory items have been added.",
+                text = "No inventory items have been added.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         } else {
-            // Creates a separate card for every inventory item.
+            // Creates a separate themed card for every inventory item.
             inventory.forEach { item ->
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant
+                    ),
+                    border = BorderStroke(
+                        1.dp,
+                        MaterialTheme.colorScheme.outlineVariant
+                    )
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        Text(
+                            text = item.name,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+
+                        // Shows the item's type, quantity and optional gold value.
+                        Text(
+                            text = "${item.type} • Quantity: ${item.quantity}" +
+                                    (item.value?.let { " • $it gp" } ?: ""),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End
                         ) {
-                            Text(
-                                item.name,
-                                style = MaterialTheme.typography.titleMedium
-                            )
-
-                            // Shows the item's type, quantity and optional gold value.
-                            Text(
-                                "${item.type} • Quantity: ${item.quantity}" +
-                                        (item.value?.let { " • $it gp" } ?: ""),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-
-                        // Selects this item and opens the dialog with its existing values.
-                        TextButton(
-                            onClick = {
-                                selectedInventoryItem = item
-                                showInventoryDialog = true
+                            // Selects this item and opens the dialog with its existing values.
+                            TextButton(
+                                onClick = {
+                                    selectedInventoryItem = item
+                                    showInventoryDialog = true
+                                }
+                            ) {
+                                Text("Edit")
                             }
-                        ) {
-                            Text("Edit")
-                        }
 
-                        // Asks the ViewModel to remove this item from the campaign character.
-                        TextButton(
-                            onClick = {
-                                viewModel.deleteInventoryItem(item)
+                            // Asks the ViewModel to remove this item from the campaign character.
+                            TextButton(
+                                onClick = {
+                                    viewModel.deleteInventoryItem(item)
+                                }
+                            ) {
+                                Text(
+                                    text = "Delete",
+                                    color = MaterialTheme.colorScheme.error
+                                )
                             }
-                        ) {
-                            Text("Delete")
                         }
                     }
                 }
@@ -120,7 +136,9 @@ fun CharacterInventorySection(
     if (showInventoryDialog) {
         InventoryItemDialog(
             existingItem = selectedInventoryItem,
-            onDismiss = { showInventoryDialog = false },
+            onDismiss = {
+                showInventoryDialog = false
+            },
             onSave = { name, type, quantity, value ->
                 val existing = selectedInventoryItem
 

@@ -1,7 +1,11 @@
 package ie.daniel.dndcampaigncompanion.feature.session.presentation
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -19,7 +24,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import ie.daniel.dndcampaigncompanion.R
 
 @Composable
 fun CharacterScreen(
@@ -37,138 +46,191 @@ fun CharacterScreen(
         viewModel.loadCharacter(campaignId, userId)
     }
 
-    when {
-        // Shows a loading indicator while the character information is retrieved.
-        uiState.isLoading -> {
-            Column(
-                modifier = modifier
-                    .fillMaxSize()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.Center
-            ) {
-                if (onBack != null) {
-                    TextButton(onClick = onBack) {
-                        Text("← Back to Party")
-                    }
-                }
+    // Selects the appropriate background texture for the active theme.
+    val isLightTheme = MaterialTheme.colorScheme.background.luminance() > 0.5f
+    val backgroundImage = if (isLightTheme) {
+        R.drawable.arcane_handmade_paper_background
+    } else {
+        R.drawable.ember_leather_background
+    }
 
-                CircularProgressIndicator(
-                    modifier = Modifier.padding(16.dp)
-                )
-                Text("Loading character...")
-            }
-        }
+    // Places the background image behind all existing screen content.
+    Box(
+        modifier = modifier.fillMaxSize()
+    ) {
+        Image(
+            painter = painterResource(id = backgroundImage),
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.Crop
+        )
 
-        // Displays an error if the character could not be retrieved.
-        uiState.errorMessage != null -> {
-            Column(
-                modifier = modifier
-                    .fillMaxSize()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.Center
-            ) {
-                if (onBack != null) {
-                    TextButton(onClick = onBack) {
-                        Text("← Back to Party")
-                    }
-                }
-
-                Text(
-                    text = uiState.errorMessage ?: "Unable to load character.",
-                    color = MaterialTheme.colorScheme.error
-                )
-            }
-        }
-
-        // Displays the character once both the reusable character and campaign assignment are available.
-        uiState.character != null && uiState.assignment != null -> {
-            val character = uiState.character!!
-            val assignment = uiState.assignment!!
-
-            LazyColumn(
-                modifier = modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                // Gives the DM a way to return to the Party list.
-                if (onBack != null) {
-                    item {
+        when {
+            // Shows a loading indicator while the character information is retrieved.
+            uiState.isLoading -> {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    if (onBack != null) {
                         TextButton(onClick = onBack) {
                             Text("← Back to Party")
                         }
                     }
-                }
 
-                // Displays the character's name, species, class and background information.
-                item {
-                    Column(
-                        modifier = Modifier.padding(top = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text(
-                            text = character.name,
-                            style = MaterialTheme.typography.headlineMedium
-                        )
-
-                        Text(
-                            text = listOfNotNull(
-                                character.species,
-                                character.characterClass,
-                                character.subclass
-                            ).joinToString(" • ").ifBlank { "Character" },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-
-                        Text(
-                            text = listOfNotNull(
-                                character.background,
-                                character.alignment
-                            ).joinToString(" • "),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-
-                // Displays campaign-specific statistics and allows the player to edit them.
-                item {
-                    CharacterStatsSection(
-                        assignment = assignment,
-                        viewModel = viewModel
+                    CircularProgressIndicator(
+                        modifier = Modifier.padding(16.dp),
+                        color = MaterialTheme.colorScheme.secondary
+                    )
+                    Text(
+                        text = "Loading character...",
+                        color = MaterialTheme.colorScheme.onBackground
                     )
                 }
+            }
 
-                // Inventory appears before spells and character background.
-                item {
-                    CharacterInventorySection(
-                        inventory = uiState.inventory,
-                        viewModel = viewModel
-                    )
-                }
-
-                // Displays the spells belonging to this campaign character.
-                item {
-                    CharacterSpellsSection(
-                        spells = uiState.spells,
-                        viewModel = viewModel
-                    )
-                }
-
-                // Displays the character's description and backstory at the bottom.
-                if (!character.description.isNullOrBlank() ||
-                    !character.backstory.isNullOrBlank()
+            // Displays an error if the character could not be retrieved.
+            uiState.errorMessage != null -> {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.Center
                 ) {
+                    if (onBack != null) {
+                        TextButton(onClick = onBack) {
+                            Text("← Back to Party")
+                        }
+                    }
+
+                    Text(
+                        text = uiState.errorMessage ?: "Unable to load character.",
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+
+            // Displays the character once both the reusable character and campaign assignment are available.
+            uiState.character != null && uiState.assignment != null -> {
+                val character = uiState.character!!
+                val assignment = uiState.assignment!!
+
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        horizontal = 16.dp,
+                        vertical = 12.dp
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    // Gives the DM a way to return to the Party list.
+                    if (onBack != null) {
+                        item {
+                            TextButton(onClick = onBack) {
+                                Text("← Back to Party")
+                            }
+                        }
+                    }
+
+                    // Displays the character's name, species, class and background information.
                     item {
-                        CharacterBackgroundSection(
-                            description = character.description,
-                            backstory = character.backstory
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(20.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant
+                            ),
+                            border = BorderStroke(
+                                1.dp,
+                                MaterialTheme.colorScheme.outline
+                            )
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(20.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = "CHARACTER PROFILE",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.secondary
+                                )
+
+                                Text(
+                                    text = character.name,
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+
+                                Text(
+                                    text = listOfNotNull(
+                                        character.species,
+                                        character.characterClass,
+                                        character.subclass
+                                    ).joinToString(" • ").ifBlank { "Character" },
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+
+                                val backgroundDetails = listOfNotNull(
+                                    character.background,
+                                    character.alignment
+                                ).joinToString(" • ")
+
+                                if (backgroundDetails.isNotBlank()) {
+                                    Text(
+                                        text = backgroundDetails,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Displays campaign-specific statistics and allows the player to edit them.
+                    item {
+                        CharacterStatsSection(
+                            assignment = assignment,
+                            viewModel = viewModel
                         )
                     }
-                }
 
-                // Adds a little space after the final section.
-                item {
-                    Spacer(modifier = Modifier.height(8.dp))
+                    // Inventory appears before spells and character background.
+                    item {
+                        CharacterInventorySection(
+                            inventory = uiState.inventory,
+                            viewModel = viewModel
+                        )
+                    }
+
+                    // Displays the spells belonging to this campaign character.
+                    item {
+                        CharacterSpellsSection(
+                            spells = uiState.spells,
+                            viewModel = viewModel
+                        )
+                    }
+
+                    // Displays the character's description and backstory at the bottom.
+                    if (!character.description.isNullOrBlank() ||
+                        !character.backstory.isNullOrBlank()
+                    ) {
+                        item {
+                            CharacterBackgroundSection(
+                                description = character.description,
+                                backstory = character.backstory
+                            )
+                        }
+                    }
+
+                    // Adds a little space after the final section.
+                    item {
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
                 }
             }
         }
@@ -183,26 +245,37 @@ private fun CharacterBackgroundSection(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp)
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surface
+        ),
+        border = BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.outlineVariant
+        )
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(
-                "Character Background",
-                style = MaterialTheme.typography.titleLarge
+                text = "Character Background",
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.secondary
             )
 
             // Only displays the description when one has been provided.
             description?.takeIf { it.isNotBlank() }?.let {
-                Text(it)
+                Text(
+                    text = it,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
             }
 
             // Only displays the backstory when one has been provided.
             backstory?.takeIf { it.isNotBlank() }?.let {
                 Text(
-                    it,
+                    text = it,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
