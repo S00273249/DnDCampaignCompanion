@@ -1,11 +1,13 @@
 package ie.daniel.dndcampaigncompanion.data.repository
 
+import android.content.Context
 import androidx.room.withTransaction
 import ie.daniel.dndcampaigncompanion.data.local.AppDatabase
 import ie.daniel.dndcampaigncompanion.data.local.entity.CampaignRole
 import ie.daniel.dndcampaigncompanion.data.local.entity.CampaignStatus
 import ie.daniel.dndcampaigncompanion.data.local.entity.SessionEntity
 import ie.daniel.dndcampaigncompanion.data.local.entity.SessionStatus
+import ie.daniel.dndcampaigncompanion.notifications.SessionReminderScheduler
 import kotlinx.coroutines.flow.Flow
 import java.util.UUID
 
@@ -17,8 +19,12 @@ import java.util.UUID
  * It also provides methods for retrieving sessions and checking user permissions.
  */
 class SessionRepository(
-    private val database: AppDatabase
+    private val database: AppDatabase,
+    context: Context
 ) {
+
+    // Uses the application context for scheduling background session reminders.
+    private val applicationContext = context.applicationContext
 
     // DAOs used to access sessions, campaigns and campaign memberships.
     private val sessionDao = database.sessionDao()
@@ -39,6 +45,30 @@ class SessionRepository(
         campaignId: String
     ): Flow<List<SessionEntity>> {
         return sessionDao.getPlannedSessions(campaignId)
+    }
+
+    // Retrieves every planned session across all campaigns.
+    // This is used by the reminder system to schedule notifications
+    // independently of the currently active campaign or profile.
+    suspend fun getAllPlannedSessions(): List<SessionEntity> {
+        return sessionDao.getAllPlannedSessions()
+    }
+
+    /**
+     * Reschedules reminders for every planned session.
+     *
+     * Called when notification preferences change so that existing
+     * scheduled sessions use the user's latest reminder settings.
+     */
+    suspend fun rescheduleAllPlannedSessionReminders() {
+        val plannedSessions = getAllPlannedSessions()
+
+        plannedSessions.forEach { session ->
+            SessionReminderScheduler.scheduleSessionReminders(
+                applicationContext,
+                session
+            )
+        }
     }
 
     // Retrieves a session using its unique ID.
@@ -102,6 +132,12 @@ class SessionRepository(
         // Saves the new session in the database.
         sessionDao.insertSession(session)
 
+        // Schedules the upcoming session reminders.
+        SessionReminderScheduler.scheduleSessionReminders(
+            applicationContext,
+            session
+        )
+
         // Returns the newly created session.
         return session
     }
@@ -133,13 +169,19 @@ class SessionRepository(
         // Creates an updated copy of the session.
         // The existing ID, campaign ID, status and creation timestamp are preserved.
         // The updated timestamp records when the changes were made.
-        sessionDao.updateSession(
-            session.copy(
-                title = session.title.trim(),
-                description = session.description?.trim()
-                    ?.takeIf { it.isNotEmpty() },
-                updatedAt = System.currentTimeMillis()
-            )
+        val updatedSession = session.copy(
+            title = session.title.trim(),
+            description = session.description?.trim()
+                ?.takeIf { it.isNotEmpty() },
+            updatedAt = System.currentTimeMillis()
+        )
+
+        sessionDao.updateSession(updatedSession)
+
+        // Replaces the existing reminders using the updated session details.
+        SessionReminderScheduler.scheduleSessionReminders(
+            applicationContext,
+            updatedSession
         )
     }
 
@@ -189,6 +231,12 @@ class SessionRepository(
                 "This session could not be started."
             }
         }
+
+        // Cancels any remaining reminders after the session has started.
+        SessionReminderScheduler.cancelSessionReminders(
+            applicationContext,
+            sessionId
+        )
     }
 
     // Completes a session that is currently in progress.
@@ -218,6 +266,12 @@ class SessionRepository(
         check(updatedRows == 1) {
             "Only an in-progress session can be completed."
         }
+
+        // Cancels any remaining reminders for this session.
+        SessionReminderScheduler.cancelSessionReminders(
+            applicationContext,
+            sessionId
+        )
     }
 
     // Cancels a planned session.
@@ -247,6 +301,12 @@ class SessionRepository(
         check(updatedRows == 1) {
             "Only planned sessions can be cancelled."
         }
+
+        // Cancels any scheduled reminders for this session.
+        SessionReminderScheduler.cancelSessionReminders(
+            applicationContext,
+            sessionId
+        )
     }
 
     // Permanently deletes a planned session.
@@ -273,6 +333,12 @@ class SessionRepository(
         check(updatedRows == 1) {
             "Only planned sessions can be deleted."
         }
+
+        // Cancels any scheduled reminders for this deleted session.
+        SessionReminderScheduler.cancelSessionReminders(
+            applicationContext,
+            sessionId
+        )
     }
 
     // Retrieves sessions scheduled within a specified time range.

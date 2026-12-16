@@ -1,6 +1,7 @@
 package ie.daniel.dndcampaigncompanion.data.local
 
 import android.content.Context
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -14,10 +15,10 @@ private val Context.dataStore by preferencesDataStore(
 )
 
 /**
- * Handles storing and retrieving the currently active user profile.
+ * Handles storing and retrieving application preferences.
  *
- * DataStore is used to save the active profile ID so that the selected
- * profile can be remembered when the app is closed and reopened.
+ * DataStore is used to save the currently active user profile
+ * and the user's notification reminder preferences.
  */
 class ActiveProfileDataStore(
     private val context: Context
@@ -28,6 +29,20 @@ class ActiveProfileDataStore(
         // stringPreferencesKey means the stored value will be a String.
         private val ACTIVE_PROFILE_ID =
             stringPreferencesKey("active_profile_id")
+
+        // Keys used to store the user's session reminder preferences.
+        // booleanPreferencesKey means each setting stores true or false.
+        private val REMINDER_24_HOURS =
+            booleanPreferencesKey("reminder_24_hours")
+
+        private val REMINDER_3_HOURS =
+            booleanPreferencesKey("reminder_3_hours")
+
+        private val REMINDER_1_HOUR =
+            booleanPreferencesKey("reminder_1_hour")
+
+        private val REMINDER_15_MINUTES =
+            booleanPreferencesKey("reminder_15_minutes")
     }
 
     // Observes the currently active profile ID from DataStore.
@@ -39,7 +54,19 @@ class ActiveProfileDataStore(
             preferences[ACTIVE_PROFILE_ID]
         }
 
-    // Saves the selected profile ID in DataStore.
+    // Observes all session reminder preferences.
+    // All reminders are enabled by default if no preference has been saved.
+    val sessionReminderPreferences: Flow<SessionReminderPreferences> =
+        context.dataStore.data.map { preferences ->
+            SessionReminderPreferences(
+                reminder24Hours = preferences[REMINDER_24_HOURS] ?: true,
+                reminder3Hours = preferences[REMINDER_3_HOURS] ?: true,
+                reminder1Hour = preferences[REMINDER_1_HOUR] ?: true,
+                reminder15Minutes = preferences[REMINDER_15_MINUTES] ?: true
+            )
+        }
+
+    // Saves the selected profile ID.
     // This allows the app to remember which profile was last active.
     suspend fun setActiveProfile(profileId: String) {
         context.dataStore.edit { preferences ->
@@ -54,4 +81,44 @@ class ActiveProfileDataStore(
             preferences.remove(ACTIVE_PROFILE_ID)
         }
     }
+
+    // Updates whether the 24-hour session reminder is enabled.
+    suspend fun setReminder24Hours(enabled: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[REMINDER_24_HOURS] = enabled
+        }
+    }
+
+    // Updates whether the 3-hour session reminder is enabled.
+    suspend fun setReminder3Hours(enabled: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[REMINDER_3_HOURS] = enabled
+        }
+    }
+
+    // Updates whether the 1-hour session reminder is enabled.
+    suspend fun setReminder1Hour(enabled: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[REMINDER_1_HOUR] = enabled
+        }
+    }
+
+    // Updates whether the 15-minute session reminder is enabled.
+    suspend fun setReminder15Minutes(enabled: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[REMINDER_15_MINUTES] = enabled
+        }
+    }
 }
+
+/**
+ * Stores the enabled or disabled state of each session reminder.
+ *
+ * All four reminders are enabled by default.
+ */
+data class SessionReminderPreferences(
+    val reminder24Hours: Boolean = true,
+    val reminder3Hours: Boolean = true,
+    val reminder1Hour: Boolean = true,
+    val reminder15Minutes: Boolean = true
+)

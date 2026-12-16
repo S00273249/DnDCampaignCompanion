@@ -13,6 +13,7 @@ object Screen {
     const val PROFILE_CREATION = "profile_creation"
     const val PROFILE_EDIT = "profile_edit/{profileId}"
     const val PROFILE_MANAGEMENT = "profile_management"
+    const val NOTIFICATION_SETTINGS = "notification_settings"
 
     // Builds the profile edit route using the ID of the profile being edited.
     // The {profileId} placeholder in PROFILE_EDIT is replaced with the actual ID.

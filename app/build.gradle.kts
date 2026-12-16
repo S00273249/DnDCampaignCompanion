@@ -64,6 +64,9 @@ dependencies {
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
 
+    // WorkManager
+    implementation(libs.androidx.work.runtime.ktx)
+
     // Dice roller
     implementation("androidx.compose.animation:animation")
     implementation("androidx.compose.foundation:foundation")

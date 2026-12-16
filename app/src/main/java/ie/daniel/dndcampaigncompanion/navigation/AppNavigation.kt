@@ -38,6 +38,8 @@ import ie.daniel.dndcampaigncompanion.feature.session.presentation.SessionCreati
 import ie.daniel.dndcampaigncompanion.feature.session.presentation.SessionDetailsScreen
 import ie.daniel.dndcampaigncompanion.feature.session.presentation.SessionViewModel
 import ie.daniel.dndcampaigncompanion.feature.session.presentation.SessionsScreen
+import ie.daniel.dndcampaigncompanion.feature.settings.presentation.NotificationSettingsScreen
+import ie.daniel.dndcampaigncompanion.feature.settings.presentation.NotificationSettingsViewModel
 
 /**
  * Sets up navigation between the different screens in the application.
@@ -53,6 +55,7 @@ fun AppNavigation(
     campaignViewModel: CampaignViewModel,
     characterViewModel: CharacterViewModel,
     sessionViewModel: SessionViewModel,
+    notificationSettingsViewModel: NotificationSettingsViewModel,
     startDestination: String = Screen.PROFILE_SELECTION,
     modifier: Modifier = Modifier
 ) {
@@ -170,6 +173,19 @@ fun AppNavigation(
                 },
                 onOpenCharacters = {
                     navController.navigate(Screen.CHARACTERS)
+                },
+                onManageNotifications = {
+                    navController.navigate(Screen.NOTIFICATION_SETTINGS)
+                }
+            )
+        }
+
+        // Displays the global notification settings screen.
+        composable(Screen.NOTIFICATION_SETTINGS) {
+            NotificationSettingsScreen(
+                viewModel = notificationSettingsViewModel,
+                onBack = {
+                    navController.popBackStack()
                 }
             )
         }

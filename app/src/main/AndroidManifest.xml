@@ -5,6 +5,9 @@
     <!-- Allows the application to access the device camera. -->
     <uses-permission android:name="android.permission.CAMERA" />
 
+    <!-- Allows the application to display notifications on Android 13+. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <!-- Allows installation on devices without camera hardware. -->
     <uses-feature
         android:name="android.hardware.camera"

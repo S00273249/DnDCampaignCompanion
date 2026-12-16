@@ -2,6 +2,12 @@ package ie.daniel.dndcampaigncompanion
 
 import android.app.Application
 import ie.daniel.dndcampaigncompanion.data.AppContainer
+import ie.daniel.dndcampaigncompanion.notifications.SessionNotificationHelper
+import ie.daniel.dndcampaigncompanion.notifications.SessionReminderScheduler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /**
  * Custom Application class for D&D Campaign Companion.
@@ -18,6 +24,10 @@ class DndCampaignApplication : Application() {
     lateinit var appContainer: AppContainer
         private set
 
+    // Provides a background coroutine scope for application-wide tasks.
+    // SupervisorJob prevents one failed task from cancelling other tasks.
+    private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     // Called by Android when the application process is created.
     override fun onCreate() {
         super.onCreate()
@@ -26,5 +36,21 @@ class DndCampaignApplication : Application() {
         // Passing the Application context allows the container to initialise
         // the database, DataStore and repositories for the application.
         appContainer = AppContainer(this)
+
+        // Creates the notification channel used for upcoming session reminders.
+        SessionNotificationHelper.createNotificationChannel(this)
+
+        // Reconciles session reminders with the sessions currently stored in Room.
+        applicationScope.launch {
+            val plannedSessions = appContainer.sessionRepository.getAllPlannedSessions()
+
+            // Schedules reminders for every planned session across all campaigns.
+            plannedSessions.forEach { session ->
+                SessionReminderScheduler.scheduleSessionReminders(
+                    this@DndCampaignApplication,
+                    session
+                )
+            }
+        }
     }
 }

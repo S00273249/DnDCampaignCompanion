@@ -66,6 +66,17 @@ interface SessionDao {
         campaignId: String
     ): Flow<List<SessionEntity>>
 
+    // Retrieves every planned session across all campaigns.
+    // This is used by the reminder system to schedule notifications
+    // independently of the currently active campaign or profile.
+    // Results are ordered by scheduledAt in ascending order.
+    @Query("""
+        SELECT * FROM sessions
+        WHERE status = 'PLANNED'
+        ORDER BY scheduledAt ASC
+    """)
+    suspend fun getAllPlannedSessions(): List<SessionEntity>
+
     // Finds a session that is currently in progress within a campaign.
     // LIMIT 1 ensures that only one matching session is returned.
     @Query("""

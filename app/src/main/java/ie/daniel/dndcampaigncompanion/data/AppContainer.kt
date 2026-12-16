@@ -71,7 +71,7 @@ class AppContainer(context: Context) {
         )
 
     // Handles scheduling and managing campaign sessions.
-    val sessionRepository = SessionRepository(database)
+    val sessionRepository = SessionRepository(database, context)
 
     // Handles creating, retrieving, updating and deleting session notes.
     // The required DAOs are passed in so the repository can access

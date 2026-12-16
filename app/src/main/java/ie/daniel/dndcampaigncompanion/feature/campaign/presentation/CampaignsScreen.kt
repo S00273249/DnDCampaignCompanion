@@ -34,7 +34,8 @@ fun CampaignsScreen(
     onManageProfiles: () -> Unit,
     onCreateCampaign: () -> Unit,
     onCampaignSelected: (String) -> Unit,
-    onOpenCharacters: () -> Unit
+    onOpenCharacters: () -> Unit,
+    onManageNotifications: () -> Unit
 ) {
     // Observes campaign and profile information from their respective ViewModels.
     val campaignState by campaignViewModel.uiState.collectAsState()
@@ -188,6 +189,14 @@ fun CampaignsScreen(
             modifier = Modifier.fillMaxWidth()
         ) {
             Text("Manage Profiles")
+        }
+
+        // Opens the global notification settings.
+        Button(
+            onClick = onManageNotifications,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Manage Notifications")
         }
     }
 }

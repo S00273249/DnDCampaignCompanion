@@ -26,6 +26,8 @@ import ie.daniel.dndcampaigncompanion.feature.profile.presentation.ProfileViewMo
 import ie.daniel.dndcampaigncompanion.feature.profile.presentation.ProfileViewModelFactory
 import ie.daniel.dndcampaigncompanion.feature.session.presentation.SessionViewModel
 import ie.daniel.dndcampaigncompanion.feature.session.presentation.SessionViewModelFactory
+import ie.daniel.dndcampaigncompanion.feature.settings.presentation.NotificationSettingsViewModel
+import ie.daniel.dndcampaigncompanion.feature.settings.presentation.NotificationSettingsViewModelFactory
 import ie.daniel.dndcampaigncompanion.navigation.AppNavigation
 import ie.daniel.dndcampaigncompanion.navigation.Screen
 import ie.daniel.dndcampaigncompanion.ui.theme.DnDCampaignCompanionTheme
@@ -122,6 +124,18 @@ class MainActivity : ComponentActivity() {
                     )
                 )
 
+                // Creates the notification settings ViewModel and provides
+                // access to the saved reminder preferences and session repository.
+                val notificationSettingsViewModel: NotificationSettingsViewModel =
+                    viewModel(
+                        factory = NotificationSettingsViewModelFactory(
+                            activeProfileDataStore =
+                                appContainer.activeProfileDataStore,
+                            sessionRepository =
+                                appContainer.sessionRepository
+                        )
+                    )
+
                 // Observes the profile ViewModel's UI state.
                 // The by keyword allows the current state to be accessed directly
                 // and automatically updated when the ViewModel emits new values.
@@ -199,6 +213,8 @@ class MainActivity : ComponentActivity() {
                             campaignViewModel = campaignViewModel,
                             characterViewModel = characterViewModel,
                             sessionViewModel = sessionViewModel,
+                            notificationSettingsViewModel =
+                                notificationSettingsViewModel,
                             startDestination = startDestination,
                             modifier = Modifier.padding(innerPadding)
                         )
