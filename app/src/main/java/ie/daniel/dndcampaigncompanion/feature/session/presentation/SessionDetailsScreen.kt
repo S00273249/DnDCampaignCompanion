@@ -1,13 +1,13 @@
 package ie.daniel.dndcampaigncompanion.feature.session.presentation
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -23,12 +23,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.Image
 import ie.daniel.dndcampaigncompanion.R
 import ie.daniel.dndcampaigncompanion.data.local.entity.SessionStatus
 import ie.daniel.dndcampaigncompanion.ui.theme.themedAccentColor
@@ -71,6 +71,7 @@ fun SessionDetailsScreen(
     Box(
         modifier = Modifier.fillMaxSize()
     ) {
+        // Theme-specific background texture behind the screen content.
         Image(
             painter = painterResource(id = backgroundImage),
             contentDescription = null,
@@ -81,6 +82,7 @@ fun SessionDetailsScreen(
         if (uiState.isLoading) {
             Column(
                 modifier = Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
                 CircularProgressIndicator(
@@ -91,24 +93,27 @@ fun SessionDetailsScreen(
         }
 
         if (uiState.errorMessage != null || uiState.session == null) {
-            Column(
+            // The error message and Back button can scroll together if needed.
+            LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(20.dp),
-                verticalArrangement = Arrangement.Center
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Text(
-                    text = uiState.errorMessage ?: "Session not found.",
-                    color = MaterialTheme.colorScheme.error
-                )
+                item {
+                    Text(
+                        text = uiState.errorMessage ?: "Session not found.",
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
 
-                Spacer(modifier = Modifier.height(16.dp))
-
-                OutlinedButton(
-                    onClick = onBack,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Back")
+                item {
+                    OutlinedButton(
+                        onClick = onBack,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Back")
+                    }
                 }
             }
             return@Box
@@ -133,150 +138,186 @@ fun SessionDetailsScreen(
             Instant.ofEpochMilli(it).atZone(zoneId)
         }
 
-        Column(
+        // The entire page is placed inside one scrollable list.
+        // This allows the session information and action buttons to scroll together.
+        LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Text(
-                text = session.title,
-                style = MaterialTheme.typography.headlineMedium,
-                color = themedAccentColor()
-            )
-
-            Text(
-                text = when (session.status) {
-                    SessionStatus.PLANNED -> "Planned"
-                    SessionStatus.IN_PROGRESS -> "In Progress"
-                    SessionStatus.COMPLETED -> "Completed"
-                    SessionStatus.CANCELLED -> "Cancelled"
-                },
-                style = MaterialTheme.typography.titleMedium,
-                color = themedAccentColor()
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            SessionDetailItem(
-                label = "Scheduled Date",
-                value = scheduledDateTime.format(dateFormatter)
-            )
-
-            SessionDetailItem(
-                label = "Scheduled Time",
-                value = scheduledDateTime.format(timeFormatter)
-            )
-
-            session.description?.takeIf { it.isNotBlank() }?.let {
-                SessionDetailItem(
-                    label = "Description",
-                    value = it
-                )
-            }
-
-            if (startedDateTime != null) {
-                SessionDetailItem(
-                    label = "Started",
-                    value = startedDateTime.format(dateTimeFormatter)
-                )
-            }
-
-            if (completedDateTime != null) {
-                SessionDetailItem(
-                    label = "Completed",
-                    value = completedDateTime.format(dateTimeFormatter)
-                )
-            }
-
-            operationState.errorMessage?.let { error ->
+            // Session title.
+            item {
                 Text(
-                    text = error,
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodyMedium
+                    text = session.title,
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = themedAccentColor()
                 )
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            // Displays the current session status.
+            item {
+                Text(
+                    text = when (session.status) {
+                        SessionStatus.PLANNED -> "Planned"
+                        SessionStatus.IN_PROGRESS -> "In Progress"
+                        SessionStatus.COMPLETED -> "Completed"
+                        SessionStatus.CANCELLED -> "Cancelled"
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                    color = themedAccentColor()
+                )
+            }
 
+            // Scheduled date and time.
+            item {
+                SessionDetailItem(
+                    label = "Scheduled Date",
+                    value = scheduledDateTime.format(dateFormatter)
+                )
+            }
+
+            item {
+                SessionDetailItem(
+                    label = "Scheduled Time",
+                    value = scheduledDateTime.format(timeFormatter)
+                )
+            }
+
+            // Displays the session description if one exists.
+            session.description?.takeIf { it.isNotBlank() }?.let {
+                item {
+                    SessionDetailItem(
+                        label = "Description",
+                        value = it
+                    )
+                }
+            }
+
+            // Displays when the session was started.
+            if (startedDateTime != null) {
+                item {
+                    SessionDetailItem(
+                        label = "Started",
+                        value = startedDateTime.format(dateTimeFormatter)
+                    )
+                }
+            }
+
+            // Displays when the session was completed.
+            if (completedDateTime != null) {
+                item {
+                    SessionDetailItem(
+                        label = "Completed",
+                        value = completedDateTime.format(dateTimeFormatter)
+                    )
+                }
+            }
+
+            // Displays any error returned by a session operation.
+            operationState.errorMessage?.let { error ->
+                item {
+                    Text(
+                        text = error,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+            }
+
+            // Displays the actions available for the current session status.
             when (session.status) {
                 SessionStatus.PLANNED -> {
-                    Button(
-                        onClick = {
-                            sessionViewModel.startSession(session.id) {
-                                onStartSession()
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        enabled = !operationState.isProcessing,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = themedPrimaryActionColor(),
-                            contentColor = themedPrimaryActionContentColor()
-                        )
-                    ) {
-                        Text(
-                            text = if (operationState.isProcessing) {
-                                "Starting Session..."
-                            } else {
-                                "Start Session"
-                            }
-                        )
+                    item {
+                        Button(
+                            onClick = {
+                                sessionViewModel.startSession(session.id) {
+                                    onStartSession()
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !operationState.isProcessing,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = themedPrimaryActionColor(),
+                                contentColor = themedPrimaryActionContentColor()
+                            )
+                        ) {
+                            Text(
+                                text = if (operationState.isProcessing) {
+                                    "Starting Session..."
+                                } else {
+                                    "Start Session"
+                                }
+                            )
+                        }
                     }
 
-                    OutlinedButton(
-                        onClick = {
-                            showCancelDialog = true
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        enabled = !operationState.isProcessing
-                    ) {
-                        Text(
-                            text = "Cancel Session",
-                            color = themedAccentColor()
-                        )
+                    item {
+                        OutlinedButton(
+                            onClick = {
+                                showCancelDialog = true
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !operationState.isProcessing
+                        ) {
+                            Text(
+                                text = "Cancel Session",
+                                color = themedAccentColor()
+                            )
+                        }
                     }
                 }
 
                 SessionStatus.IN_PROGRESS -> {
-                    Button(
-                        onClick = onEnterSession,
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = themedPrimaryActionColor(),
-                            contentColor = themedPrimaryActionContentColor()
-                        )
-                    ) {
-                        Text("Enter Session")
+                    item {
+                        Button(
+                            onClick = onEnterSession,
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = themedPrimaryActionColor(),
+                                contentColor = themedPrimaryActionContentColor()
+                            )
+                        ) {
+                            Text("Enter Session")
+                        }
                     }
                 }
 
                 SessionStatus.COMPLETED -> {
-                    Text(
-                        text = "This session has been completed.",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
+                    item {
+                        Text(
+                            text = "This session has been completed.",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
                 }
 
                 SessionStatus.CANCELLED -> {
-                    Text(
-                        text = "This session has been cancelled.",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
+                    item {
+                        Text(
+                            text = "This session has been cancelled.",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
                 }
             }
 
-            OutlinedButton(
-                onClick = onBack,
-                modifier = Modifier.fillMaxWidth(),
-                enabled = !operationState.isProcessing
-            ) {
-                Text(
-                    text = "Back",
-                    color = themedAccentColor()
-                )
+            // Returns the user to the previous screen.
+            item {
+                OutlinedButton(
+                    onClick = onBack,
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !operationState.isProcessing
+                ) {
+                    Text(
+                        text = "Back",
+                        color = themedAccentColor()
+                    )
+                }
             }
         }
 
+        // Confirmation dialog remains fixed above the scrollable page.
         if (showCancelDialog) {
             AlertDialog(
                 onDismissRequest = {
@@ -349,9 +390,11 @@ private fun SessionDetailItem(
             color = themedAccentColor()
         )
 
+        // Uses a theme-aware colour so session information remains readable in both themes.
         Text(
             text = value,
-            style = MaterialTheme.typography.bodyLarge
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface
         )
     }
 }

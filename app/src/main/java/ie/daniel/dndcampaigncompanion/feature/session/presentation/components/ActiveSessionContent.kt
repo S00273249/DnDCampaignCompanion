@@ -22,8 +22,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,7 +37,6 @@ import ie.daniel.dndcampaigncompanion.data.local.PhotoStorageManager
 import ie.daniel.dndcampaigncompanion.data.local.entity.CampaignPhotoEntity
 import ie.daniel.dndcampaigncompanion.data.local.entity.SessionEntity
 import ie.daniel.dndcampaigncompanion.feature.campaign.presentation.CampaignMemberUiItem
-import ie.daniel.dndcampaigncompanion.feature.dice.domain.EncounterDiceContext
 import ie.daniel.dndcampaigncompanion.feature.dice.presentation.DiceRollScreen
 import ie.daniel.dndcampaigncompanion.feature.dice.presentation.DiceRollViewModel
 import ie.daniel.dndcampaigncompanion.feature.encounter.presentation.EncounterTrackerScreen
@@ -93,10 +92,9 @@ fun ActiveSessionContent(
         mutableStateOf<String?>(null)
     }
 
-    // Stores the encounter context while the DM is using the encounter Dice Roller.
-    var encounterDiceContext by remember(campaignId, currentUserId) {
-        mutableStateOf<EncounterDiceContext?>(null)
-    }
+    // Reads the Dice Roller state from its ViewModel.
+    // This state survives Activity recreation during orientation changes.
+    val diceRollUiState by diceRollViewModel.uiState.collectAsState()
 
     // Returns to the Party list when the DM navigates to another section.
     LaunchedEffect(selectedDestination) {
@@ -105,10 +103,13 @@ fun ActiveSessionContent(
         }
     }
 
-    // Clears encounter dice context if the DM leaves the Tools destination.
-    LaunchedEffect(selectedDestination) {
-        if (selectedDestination != ActiveSessionDestination.TOOLS) {
-            encounterDiceContext = null
+    // Clears encounter dice context if the DM deliberately leaves the Tools destination.
+    // Rotation restores the selected destination as Tools, so the encounter context remains.
+    LaunchedEffect(selectedDestination, isDungeonMaster) {
+        if (
+            isDungeonMaster &&
+            selectedDestination != ActiveSessionDestination.TOOLS
+        ) {
             diceRollViewModel.clearEncounterContext()
         }
     }
@@ -127,19 +128,6 @@ fun ActiveSessionContent(
                     Toast.LENGTH_LONG
                 ).show()
             }
-        }
-    }
-
-    DisposableEffect(selectedDestination, isDungeonMaster) {
-        if (
-            selectedDestination == ActiveSessionDestination.DICE &&
-            !isDungeonMaster
-        ) {
-            onDispose {
-                diceRollViewModel.resetForSessionEntry()
-            }
-        } else {
-            onDispose {}
         }
     }
 
@@ -270,13 +258,12 @@ fun ActiveSessionContent(
         }
 
         selectedDestination == ActiveSessionDestination.TOOLS && isDungeonMaster -> {
-            if (encounterDiceContext != null) {
-                // Opens the existing Dice Roller with the selected encounter context.
+            if (diceRollUiState.encounterContext != null) {
+                // Opens the Dice Roller using the encounter context stored in its ViewModel.
                 DiceRollScreen(
                     viewModel = diceRollViewModel,
                     onBack = {
                         diceRollViewModel.clearEncounterContext()
-                        encounterDiceContext = null
                     }
                 )
             } else {
@@ -284,10 +271,8 @@ fun ActiveSessionContent(
                     viewModel = encounterViewModel,
                     modifier = Modifier.fillMaxSize(),
                     onOpenDiceRoller = { diceContext ->
-                        // Stores the selected combatant and roll information.
-                        encounterDiceContext = diceContext
-
                         // Activates encounter mode in the existing Dice Roller.
+                        // This is only called when the DM deliberately opens dice for a combatant.
                         diceRollViewModel.setEncounterContext(diceContext)
                     }
                 )

@@ -1,8 +1,10 @@
 package ie.daniel.dndcampaigncompanion.feature.settings.presentation
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,7 +12,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -54,7 +58,7 @@ fun ThemeSettingsScreen(
     Scaffold(
         containerColor = androidx.compose.ui.graphics.Color.Transparent
     ) { innerPadding ->
-        androidx.compose.foundation.layout.Box(
+        Box(
             modifier = Modifier.fillMaxSize()
         ) {
             // Theme-specific background texture behind the screen content.
@@ -71,7 +75,9 @@ fun ThemeSettingsScreen(
                 contentScale = ContentScale.Crop
             )
 
-            Column(
+            // The entire page is placed inside one scrollable list.
+            // This allows the heading, theme options and Back button to scroll together.
+            LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
@@ -79,63 +85,71 @@ fun ThemeSettingsScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 // Screen heading.
-                Text(
-                    text = "Theme Preference",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = themedAccentColor()
-                )
+                item {
+                    Text(
+                        text = "Theme Preference",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = themedAccentColor()
+                    )
+                }
 
                 // Explains how theme selection works.
-                Text(
-                    text = "Choose how the appearance of the application should be controlled.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
+                item {
+                    Text(
+                        text = "Choose how the appearance of the application should be controlled.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
 
                 // Automatically selects the theme based on ambient lighting.
-                ThemePreferenceOption(
-                    title = "Automatic",
-                    description = "Automatically switches between light and dark themes based on the surrounding light.",
-                    selected = themePreference == ThemePreference.AUTOMATIC,
-                    onClick = {
-                        viewModel.setThemePreference(ThemePreference.AUTOMATIC)
-                    }
-                )
+                item {
+                    ThemePreferenceOption(
+                        title = "Automatic",
+                        description = "Automatically switches between light and dark themes based on the surrounding light.",
+                        selected = themePreference == ThemePreference.AUTOMATIC,
+                        onClick = {
+                            viewModel.setThemePreference(ThemePreference.AUTOMATIC)
+                        }
+                    )
+                }
 
                 // Always displays the Arcane light theme.
-                ThemePreferenceOption(
-                    title = "Light Mode",
-                    description = "Always use the light Arcane theme, with warm parchment colours and burgundy accents.",
-                    selected = themePreference == ThemePreference.LIGHT,
-                    onClick = {
-                        viewModel.setThemePreference(ThemePreference.LIGHT)
-                    }
-                )
+                item {
+                    ThemePreferenceOption(
+                        title = "Light Mode",
+                        description = "Always use the light Arcane theme, with warm parchment colours and burgundy accents.",
+                        selected = themePreference == ThemePreference.LIGHT,
+                        onClick = {
+                            viewModel.setThemePreference(ThemePreference.LIGHT)
+                        }
+                    )
+                }
 
                 // Always displays the Ember dark theme.
-                ThemePreferenceOption(
-                    title = "Dark Mode",
-                    description = "Always use the dark Ember theme, with deep burgundy colours, charcoal surfaces and muted gold accents.",
-                    selected = themePreference == ThemePreference.DARK,
-                    onClick = {
-                        viewModel.setThemePreference(ThemePreference.DARK)
-                    }
-                )
-
-                Spacer(modifier = Modifier.weight(1f))
+                item {
+                    ThemePreferenceOption(
+                        title = "Dark Mode",
+                        description = "Always use the dark Ember theme, with deep burgundy colours, charcoal surfaces and muted gold accents.",
+                        selected = themePreference == ThemePreference.DARK,
+                        onClick = {
+                            viewModel.setThemePreference(ThemePreference.DARK)
+                        }
+                    )
+                }
 
                 // Returns the user to the previous screen.
-                Button(
-                    onClick = onBack,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                        containerColor = themedPrimaryActionColor(),
-                        contentColor = themedPrimaryActionContentColor()
-                    )
-                ) {
-                    Text("Back")
+                item {
+                    Button(
+                        onClick = onBack,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = themedPrimaryActionColor(),
+                            contentColor = themedPrimaryActionContentColor()
+                        )
+                    ) {
+                        Text("Back")
+                    }
                 }
             }
         }
@@ -162,7 +176,7 @@ private fun ThemePreferenceOption(
         colors = CardDefaults.cardColors(
             containerColor = themedCardContainerColor()
         ),
-        border = androidx.compose.foundation.BorderStroke(
+        border = BorderStroke(
             1.dp,
             themedCardOutlineColor()
         )

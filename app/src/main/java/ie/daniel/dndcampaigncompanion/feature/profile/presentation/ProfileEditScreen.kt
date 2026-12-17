@@ -22,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import ie.daniel.dndcampaigncompanion.R
@@ -57,10 +58,12 @@ fun ProfileEditScreen(
         Box(
             modifier = Modifier.fillMaxSize()
         ) {
+            // Draw the background across the entire screen.
             Image(
                 painter = painterResource(id = backgroundImage),
                 contentDescription = null,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop
             )
 
             Column(
@@ -106,10 +109,12 @@ fun ProfileEditScreen(
         Box(
             modifier = Modifier.fillMaxSize()
         ) {
+            // Draw the background across the entire screen behind the form.
             Image(
                 painter = painterResource(id = backgroundImage),
                 contentDescription = null,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop
             )
 
             Column(

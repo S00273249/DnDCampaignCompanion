@@ -86,6 +86,7 @@ fun ActiveSessionHeader(
             ) {
                 Text(
                     text = sessionTitle,
+                    color = MaterialTheme.colorScheme.onSurface,
                     style = if (isLandscape) {
                         MaterialTheme.typography.titleMedium
                     } else {

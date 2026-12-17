@@ -82,183 +82,194 @@ fun CampaignsScreen(
             contentScale = ContentScale.Crop
         )
 
-        Column(
+        // Makes the entire screen scrollable, including the heading and action buttons.
+        LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Text(
-                text = "Campaigns",
-                style = MaterialTheme.typography.headlineMedium,
-                color = themedAccentColor()
-            )
-
-            if (activeProfile != null) {
+            // Displays the screen heading at the top of the scrollable content.
+            item {
                 Text(
-                    text = "Playing as ${activeProfile.username}",
-                    style = MaterialTheme.typography.titleMedium,
+                    text = "Campaigns",
+                    style = MaterialTheme.typography.headlineMedium,
                     color = themedAccentColor()
                 )
             }
 
+            // Displays the currently selected profile above the campaign list.
+            if (activeProfile != null) {
+                item {
+                    Text(
+                        text = "Playing as ${activeProfile.username}",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = themedAccentColor()
+                    )
+                }
+            }
+
             when {
                 campaignState.isLoading -> {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        CircularProgressIndicator()
+                    // Displays a loading indicator while campaign information is being retrieved.
+                    item {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            CircularProgressIndicator()
 
-                        Text(
-                            text = "Loading campaigns...",
-                            color = themedAccentColor()
-                        )
+                            Text(
+                                text = "Loading campaigns...",
+                                color = themedAccentColor()
+                            )
+                        }
                     }
                 }
 
                 campaignState.campaigns.isEmpty() -> {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Text(
-                            text = "You haven't joined any campaigns yet.",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = themedAccentColor()
-                        )
+                    // Displays a message when the profile has not joined any campaigns.
+                    item {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Text(
+                                text = "You haven't joined any campaigns yet.",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = themedAccentColor()
+                            )
 
-                        Text(
-                            text = "Create a campaign or join one to get started.",
-                            style = MaterialTheme.typography.bodyMedium
-                        )
+                            Text(
+                                text = "Create a campaign or join one to get started.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
                     }
                 }
 
                 else -> {
-                    LazyColumn(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        items(
-                            items = campaignState.campaigns,
-                            key = { item -> item.campaign.id }
-                        ) { item ->
-                            Card(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        onCampaignSelected(item.campaign.id)
-                                    },
-                                colors = CardDefaults.cardColors(
-                                    containerColor = themedCardContainerColor()
-                                ),
-                                border = BorderStroke(
-                                    width = 1.dp,
-                                    color = themedCardOutlineColor()
-                                )
+                    // Displays each campaign as a selectable card in the scrollable list.
+                    items(
+                        items = campaignState.campaigns,
+                        key = { item -> item.campaign.id }
+                    ) { item ->
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    onCampaignSelected(item.campaign.id)
+                                },
+                            colors = CardDefaults.cardColors(
+                                containerColor = themedCardContainerColor()
+                            ),
+                            border = BorderStroke(
+                                width = 1.dp,
+                                color = themedCardOutlineColor()
+                            )
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Column(
-                                    modifier = Modifier.padding(16.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Text(
-                                        text = item.campaign.name,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = themedAccentColor()
-                                    )
+                                Text(
+                                    text = item.campaign.name,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = themedAccentColor()
+                                )
 
+                                Text(
+                                    text = "Role: ${item.membership.role.name}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = themedAccentColor()
+                                )
+
+                                Text(
+                                    text = "Status: ${item.campaign.status.name}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+
+                                item.campaign.description?.let { description ->
+                                    // Uses a theme-aware colour so user-provided campaign descriptions remain readable.
                                     Text(
-                                        text = "Role: ${item.membership.role.name}",
+                                        text = description,
                                         style = MaterialTheme.typography.bodyMedium,
-                                        color = themedAccentColor()
-                                    )
-
-                                    Text(
-                                        text = "Status: ${item.campaign.status.name}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-
-                                    item.campaign.description?.let { description ->
-                                        Text(
-                                            text = description,
-                                            style = MaterialTheme.typography.bodyMedium
-                                        )
-                                    }
-
-                                    Text(
-                                        text = "Tap to view campaign",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = themedAccentColor()
+                                        color = MaterialTheme.colorScheme.onSurface
                                     )
                                 }
+
+                                Text(
+                                    text = "Tap to view campaign",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = themedAccentColor()
+                                )
                             }
                         }
                     }
                 }
             }
 
-            Button(
-                onClick = onCreateCampaign,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = themedPrimaryActionColor(),
-                    contentColor = themedPrimaryActionContentColor()
+            // Places all action buttons after the campaign list so they scroll with the rest of the screen.
+            item {
+                CampaignActionButton(
+                    text = "Create Campaign",
+                    onClick = onCreateCampaign
                 )
-            ) {
-                Text("Create Campaign")
             }
 
-            Button(
-                onClick = onOpenCharacters,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = themedPrimaryActionColor(),
-                    contentColor = themedPrimaryActionContentColor()
+            item {
+                CampaignActionButton(
+                    text = "My Characters",
+                    onClick = onOpenCharacters
                 )
-            ) {
-                Text("My Characters")
             }
 
-            Button(
-                onClick = onManageProfiles,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = themedPrimaryActionColor(),
-                    contentColor = themedPrimaryActionContentColor()
+            item {
+                CampaignActionButton(
+                    text = "Manage Profiles",
+                    onClick = onManageProfiles
                 )
-            ) {
-                Text("Manage Profiles")
             }
 
-            Button(
-                onClick = onManageNotifications,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = themedPrimaryActionColor(),
-                    contentColor = themedPrimaryActionContentColor()
+            item {
+                CampaignActionButton(
+                    text = "Manage Notifications",
+                    onClick = onManageNotifications
                 )
-            ) {
-                Text("Manage Notifications")
             }
 
-            Button(
-                onClick = onManageThemePreference,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = themedPrimaryActionColor(),
-                    contentColor = themedPrimaryActionContentColor()
+            item {
+                CampaignActionButton(
+                    text = "Manage Theme Preference",
+                    onClick = onManageThemePreference
                 )
-            ) {
-                Text("Manage Theme Preference")
             }
         }
+    }
+}
+
+/**
+ * Displays a campaign screen action button using the shared theme colours.
+ *
+ * Allows the same button styling to be reused throughout the screen.
+ */
+@Composable
+private fun CampaignActionButton(
+    text: String,
+    onClick: () -> Unit
+) {
+    Button(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = themedPrimaryActionColor(),
+            contentColor = themedPrimaryActionContentColor()
+        )
+    ) {
+        Text(text)
     }
 }

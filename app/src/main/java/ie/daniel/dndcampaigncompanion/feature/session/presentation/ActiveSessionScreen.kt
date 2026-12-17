@@ -2,6 +2,7 @@ package ie.daniel.dndcampaigncompanion.feature.session.presentation
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material3.Scaffold
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -30,6 +32,8 @@ import ie.daniel.dndcampaigncompanion.feature.encounter.presentation.EncounterVi
 import ie.daniel.dndcampaigncompanion.feature.encounter.presentation.EncounterViewModelFactory
 import ie.daniel.dndcampaigncompanion.feature.session.presentation.components.ActiveSessionContent
 import ie.daniel.dndcampaigncompanion.feature.session.presentation.components.ActiveSessionHeader
+import ie.daniel.dndcampaigncompanion.feature.session.presentation.components.ActiveSessionLandscapeHeader
+import ie.daniel.dndcampaigncompanion.feature.session.presentation.components.ActiveSessionLandscapeNavigation
 import ie.daniel.dndcampaigncompanion.feature.session.presentation.components.ActiveSessionNavigation
 import ie.daniel.dndcampaigncompanion.feature.session.presentation.components.CampaignCameraScreen
 import ie.daniel.dndcampaigncompanion.feature.session.presentation.components.SessionProfileOption
@@ -82,6 +86,7 @@ fun ActiveSessionScreen(
 
     val session = sessionState.session
 
+    // Detects whether the device is currently in landscape orientation.
     val configuration = LocalConfiguration.current
     val isLandscape = configuration.screenWidthDp > configuration.screenHeightDp
 
@@ -202,12 +207,17 @@ fun ActiveSessionScreen(
         }
     }
 
-    // Reset the Dice Roller's current screen whenever the Dice destination
-    // becomes selected. The ViewModel preserves dice, modifier and history.
-    LaunchedEffect(selectedDestination) {
-        if (selectedDestination == ActiveSessionDestination.DICE) {
+    // Handles deliberate navigation to the Dice Roller.
+    // Rotation restores the selected destination without resetting the dice state.
+    fun selectDestination(destination: ActiveSessionDestination) {
+        if (
+            destination == ActiveSessionDestination.DICE &&
+            selectedDestination != ActiveSessionDestination.DICE
+        ) {
             diceRollViewModel.resetForSessionEntry()
         }
+
+        selectedDestination = destination
     }
 
     if (showCamera) {
@@ -242,6 +252,7 @@ fun ActiveSessionScreen(
         )
     } else {
         Scaffold(
+            containerColor = Color.Transparent,
             contentWindowInsets = if (isLandscape) {
                 WindowInsets.safeDrawing.only(
                     WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom
@@ -250,103 +261,215 @@ fun ActiveSessionScreen(
                 WindowInsets.safeDrawing
             },
             bottomBar = {
-                ActiveSessionNavigation(
-                    destinations = destinations,
-                    selectedDestination = selectedDestination,
-                    isDungeonMaster = isDungeonMaster,
-                    onDestinationSelected = { destination ->
-                        selectedDestination = destination
-                    }
-                )
+                if (!isLandscape) {
+                    ActiveSessionNavigation(
+                        destinations = destinations,
+                        selectedDestination = selectedDestination,
+                        isDungeonMaster = isDungeonMaster,
+                        onDestinationSelected = { destination ->
+                            selectDestination(destination)
+                        }
+                    )
+                }
             }
         ) { innerPadding ->
+            // Keeps the header at the top and the active content below it.
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
             ) {
-                ActiveSessionHeader(
-                    sessionTitle = session?.title ?: "Active Session",
-                    selectedSessionRole = selectedSessionRole,
-                    selectedUsername = selectedSessionMember?.profile?.username
-                        ?: "Select Profile",
-                    profiles = sessionProfiles,
-                    onProfileSelected = { profileId ->
-                        selectedSessionProfileId = profileId
-                    },
-                    onExitSession = onExitSession
-                )
-
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                ) {
-                    ActiveSessionContent(
-                        isLoading = sessionState.isLoading || campaignDetailsState.isLoading,
-                        sessionExists = session != null,
-                        hasSelectedMember = selectedSessionMember != null,
-                        selectedDestination = selectedDestination,
-                        isDungeonMaster = isDungeonMaster,
-                        currentUserId = selectedSessionMember?.membership?.userId.orEmpty(),
-                        campaignId = session?.campaignId.orEmpty(),
-                        session = session,
-                        operationState = operationState,
-                        campaignMembers = campaignDetailsState.members,
-                        campaignPhotos = campaignPhotosState.photos,
-                        uploaderUsernames = uploaderUsernames,
-                        photosLoading = campaignPhotosState.isLoading,
-                        photoErrorMessage = campaignPhotosState.errorMessage,
-                        diceRollViewModel = diceRollViewModel,
-                        journalViewModel = journalViewModel,
-                        characterViewModel = characterViewModel,
-                        encounterViewModel = encounterViewModel,
-                        onCompleteSession = {
-                            sessionViewModel.completeSession(
-                                sessionId = sessionId,
-                                userId = selectedSessionMember?.membership?.userId.orEmpty(),
-                                onSuccess = {}
-                            )
+                // Uses the original decorative header in portrait and a
+                // compact header in landscape to save vertical space.
+                if (isLandscape) {
+                    ActiveSessionLandscapeHeader(
+                        sessionTitle = session?.title ?: "Active Session",
+                        selectedSessionRole = selectedSessionRole,
+                        selectedUsername = selectedSessionMember?.profile?.username
+                            ?: "Select Profile",
+                        profiles = sessionProfiles,
+                        onProfileSelected = { profileId ->
+                            selectedSessionProfileId = profileId
                         },
-                        onPhotoCaptured = { uri ->
-                            selectedSessionMember?.membership?.userId?.let { userId ->
-                                sessionViewModel.recordSessionPhoto(
-                                    sessionId = sessionId,
-                                    userId = userId,
-                                    imageUri = uri,
-                                    source = PhotoSource.CAMERA
-                                )
-                            }
-                        },
-                        onPhotoImported = { uri ->
-                            selectedSessionMember?.membership?.userId?.let { userId ->
-                                sessionViewModel.recordSessionPhoto(
-                                    sessionId = sessionId,
-                                    userId = userId,
-                                    imageUri = uri,
-                                    source = PhotoSource.IMPORT
-                                )
-                            }
-                        },
-                        onDeletePhoto = { photoId ->
-                            selectedSessionMember?.membership?.userId?.let { userId ->
-                                sessionViewModel.deleteCampaignPhoto(
-                                    photoId = photoId,
-                                    userId = userId
-                                )
-                            }
-                        },
-                        onOpenCamera = {
-                            showCamera = true
-                        },
-                        onBack = {
-                            selectedDestination = if (isDungeonMaster) {
-                                ActiveSessionDestination.SESSION
-                            } else {
-                                ActiveSessionDestination.CHARACTER
-                            }
-                        }
+                        onExitSession = onExitSession
                     )
+                } else {
+                    ActiveSessionHeader(
+                        sessionTitle = session?.title ?: "Active Session",
+                        selectedSessionRole = selectedSessionRole,
+                        selectedUsername = selectedSessionMember?.profile?.username
+                            ?: "Select Profile",
+                        profiles = sessionProfiles,
+                        onProfileSelected = { profileId ->
+                            selectedSessionProfileId = profileId
+                        },
+                        onExitSession = onExitSession
+                    )
+                }
+
+                // In landscape, places the navigation rail beside the main
+                // content instead of underneath it.
+                if (isLandscape) {
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                    ) {
+                        ActiveSessionLandscapeNavigation(
+                            destinations = destinations,
+                            selectedDestination = selectedDestination,
+                            isDungeonMaster = isDungeonMaster,
+                            onDestinationSelected = { destination ->
+                                selectDestination(destination)
+                            }
+                        )
+
+                        // Gives the active screen all remaining horizontal space.
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxSize()
+                        ) {
+                            ActiveSessionContent(
+                                isLoading = sessionState.isLoading || campaignDetailsState.isLoading,
+                                sessionExists = session != null,
+                                hasSelectedMember = selectedSessionMember != null,
+                                selectedDestination = selectedDestination,
+                                isDungeonMaster = isDungeonMaster,
+                                currentUserId = selectedSessionMember?.membership?.userId.orEmpty(),
+                                campaignId = session?.campaignId.orEmpty(),
+                                session = session,
+                                operationState = operationState,
+                                campaignMembers = campaignDetailsState.members,
+                                campaignPhotos = campaignPhotosState.photos,
+                                uploaderUsernames = uploaderUsernames,
+                                photosLoading = campaignPhotosState.isLoading,
+                                photoErrorMessage = campaignPhotosState.errorMessage,
+                                diceRollViewModel = diceRollViewModel,
+                                journalViewModel = journalViewModel,
+                                characterViewModel = characterViewModel,
+                                encounterViewModel = encounterViewModel,
+                                onCompleteSession = {
+                                    sessionViewModel.completeSession(
+                                        sessionId = sessionId,
+                                        userId = selectedSessionMember?.membership?.userId.orEmpty(),
+                                        onSuccess = {}
+                                    )
+                                },
+                                onPhotoCaptured = { uri ->
+                                    selectedSessionMember?.membership?.userId?.let { userId ->
+                                        sessionViewModel.recordSessionPhoto(
+                                            sessionId = sessionId,
+                                            userId = userId,
+                                            imageUri = uri,
+                                            source = PhotoSource.CAMERA
+                                        )
+                                    }
+                                },
+                                onPhotoImported = { uri ->
+                                    selectedSessionMember?.membership?.userId?.let { userId ->
+                                        sessionViewModel.recordSessionPhoto(
+                                            sessionId = sessionId,
+                                            userId = userId,
+                                            imageUri = uri,
+                                            source = PhotoSource.IMPORT
+                                        )
+                                    }
+                                },
+                                onDeletePhoto = { photoId ->
+                                    selectedSessionMember?.membership?.userId?.let { userId ->
+                                        sessionViewModel.deleteCampaignPhoto(
+                                            photoId = photoId,
+                                            userId = userId
+                                        )
+                                    }
+                                },
+                                onOpenCamera = {
+                                    showCamera = true
+                                },
+                                onBack = {
+                                    selectedDestination = if (isDungeonMaster) {
+                                        ActiveSessionDestination.SESSION
+                                    } else {
+                                        ActiveSessionDestination.CHARACTER
+                                    }
+                                }
+                            )
+                        }
+                    }
+                } else {
+                    // Preserves the existing portrait content layout.
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                    ) {
+                        ActiveSessionContent(
+                            isLoading = sessionState.isLoading || campaignDetailsState.isLoading,
+                            sessionExists = session != null,
+                            hasSelectedMember = selectedSessionMember != null,
+                            selectedDestination = selectedDestination,
+                            isDungeonMaster = isDungeonMaster,
+                            currentUserId = selectedSessionMember?.membership?.userId.orEmpty(),
+                            campaignId = session?.campaignId.orEmpty(),
+                            session = session,
+                            operationState = operationState,
+                            campaignMembers = campaignDetailsState.members,
+                            campaignPhotos = campaignPhotosState.photos,
+                            uploaderUsernames = uploaderUsernames,
+                            photosLoading = campaignPhotosState.isLoading,
+                            photoErrorMessage = campaignPhotosState.errorMessage,
+                            diceRollViewModel = diceRollViewModel,
+                            journalViewModel = journalViewModel,
+                            characterViewModel = characterViewModel,
+                            encounterViewModel = encounterViewModel,
+                            onCompleteSession = {
+                                sessionViewModel.completeSession(
+                                    sessionId = sessionId,
+                                    userId = selectedSessionMember?.membership?.userId.orEmpty(),
+                                    onSuccess = {}
+                                )
+                            },
+                            onPhotoCaptured = { uri ->
+                                selectedSessionMember?.membership?.userId?.let { userId ->
+                                    sessionViewModel.recordSessionPhoto(
+                                        sessionId = sessionId,
+                                        userId = userId,
+                                        imageUri = uri,
+                                        source = PhotoSource.CAMERA
+                                    )
+                                }
+                            },
+                            onPhotoImported = { uri ->
+                                selectedSessionMember?.membership?.userId?.let { userId ->
+                                    sessionViewModel.recordSessionPhoto(
+                                        sessionId = sessionId,
+                                        userId = userId,
+                                        imageUri = uri,
+                                        source = PhotoSource.IMPORT
+                                    )
+                                }
+                            },
+                            onDeletePhoto = { photoId ->
+                                selectedSessionMember?.membership?.userId?.let { userId ->
+                                    sessionViewModel.deleteCampaignPhoto(
+                                        photoId = photoId,
+                                        userId = userId
+                                    )
+                                }
+                            },
+                            onOpenCamera = {
+                                showCamera = true
+                            },
+                            onBack = {
+                                selectedDestination = if (isDungeonMaster) {
+                                    ActiveSessionDestination.SESSION
+                                } else {
+                                    ActiveSessionDestination.CHARACTER
+                                }
+                            }
+                        )
+                    }
                 }
             }
         }

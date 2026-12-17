@@ -1,5 +1,6 @@
 package ie.daniel.dndcampaigncompanion.feature.character.presentation
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -21,12 +22,15 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import ie.daniel.dndcampaigncompanion.R
@@ -57,44 +61,51 @@ fun CharacterListScreen(
         R.drawable.ember_leather_background
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = "My Characters",
-                        color = themedAccentColor()
-                    )
-                },
-                navigationIcon = {
-                    TextButton(onClick = onBack) {
+    // Draw the background behind the entire screen, including the app bar.
+    Box(
+        modifier = Modifier.fillMaxSize()
+    ) {
+        Image(
+            painter = painterResource(id = backgroundImage),
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.Crop
+        )
+
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = Color.Transparent,
+            topBar = {
+                TopAppBar(
+                    title = {
                         Text(
-                            text = "Back",
+                            text = "My Characters",
                             color = themedAccentColor()
                         )
-                    }
+                    },
+                    navigationIcon = {
+                        TextButton(onClick = onBack) {
+                            Text(
+                                text = "Back",
+                                color = themedAccentColor()
+                            )
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = Color.Transparent
+                    )
+                )
+            },
+            floatingActionButton = {
+                FloatingActionButton(
+                    onClick = onCreateCharacter,
+                    containerColor = themedPrimaryActionColor(),
+                    contentColor = themedPrimaryActionContentColor()
+                ) {
+                    Text("+")
                 }
-            )
-        },
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = onCreateCharacter,
-                containerColor = themedPrimaryActionColor(),
-                contentColor = themedPrimaryActionContentColor()
-            ) {
-                Text("+")
             }
-        }
-    ) { innerPadding ->
-
-        Box(
-            modifier = Modifier.fillMaxSize()
-        ) {
-            Image(
-                painter = painterResource(id = backgroundImage),
-                contentDescription = null,
-                modifier = Modifier.fillMaxSize()
-            )
+        ) { innerPadding ->
 
             when {
                 // Show a loading indicator while the character list is being retrieved.
@@ -198,7 +209,7 @@ fun CharacterListScreen(
                                 colors = CardDefaults.cardColors(
                                     containerColor = themedCardContainerColor()
                                 ),
-                                border = androidx.compose.foundation.BorderStroke(
+                                border = BorderStroke(
                                     1.dp,
                                     themedCardOutlineColor()
                                 )

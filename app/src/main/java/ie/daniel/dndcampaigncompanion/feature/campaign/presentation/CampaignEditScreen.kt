@@ -294,8 +294,8 @@ fun CampaignEditScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text("1 player")
-                Text("12 players")
+                Text("1 player", color = MaterialTheme.colorScheme.onSurface)
+                Text("12 players", color = MaterialTheme.colorScheme.onSurface)
             }
 
             validationError?.let {

@@ -7,8 +7,10 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,7 +18,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -37,7 +41,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import ie.daniel.dndcampaigncompanion.R
 import ie.daniel.dndcampaigncompanion.ui.theme.themedAccentColor
 import ie.daniel.dndcampaigncompanion.ui.theme.themedCardContainerColor
@@ -69,7 +72,7 @@ fun NotificationSettingsScreen(
     var notificationPermissionGranted by remember {
         mutableStateOf(
             Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-                    ContextCompat.checkSelfPermission(
+                    androidx.core.content.ContextCompat.checkSelfPermission(
                         context,
                         Manifest.permission.POST_NOTIFICATIONS
                     ) == PackageManager.PERMISSION_GRANTED
@@ -99,7 +102,7 @@ fun NotificationSettingsScreen(
     Scaffold(
         containerColor = androidx.compose.ui.graphics.Color.Transparent
     ) { innerPadding ->
-        androidx.compose.foundation.layout.Box(
+        Box(
             modifier = Modifier.fillMaxSize()
         ) {
             // Theme-specific background texture behind the screen content.
@@ -116,7 +119,9 @@ fun NotificationSettingsScreen(
                 contentScale = ContentScale.Crop
             )
 
-            Column(
+            // The entire page is placed inside one scrollable list.
+            // This allows the heading, settings and Back button to scroll together.
+            LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
@@ -124,120 +129,132 @@ fun NotificationSettingsScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 // Screen heading.
-                Text(
-                    text = "Notification Settings",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = themedAccentColor()
-                )
+                item {
+                    Text(
+                        text = "Notification Settings",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = themedAccentColor()
+                    )
+                }
 
                 // Explains how the notification preferences work.
-                Text(
-                    text = "Manage reminders for upcoming campaign sessions. " +
-                            "These settings apply to all campaigns on this device.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                item {
+                    Text(
+                        text = "Manage reminders for upcoming campaign sessions. " +
+                                "These settings apply to all campaigns on this device.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
 
                 // Explains when notification permission is required.
                 if (!notificationPermissionGranted) {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(
-                            containerColor = themedCardContainerColor()
-                        ),
-                        border = androidx.compose.foundation.BorderStroke(
-                            1.dp,
-                            themedCardOutlineColor()
-                        )
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                    item {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(
+                                containerColor = themedCardContainerColor()
+                            ),
+                            border = BorderStroke(
+                                1.dp,
+                                themedCardOutlineColor()
+                            )
                         ) {
-                            Text(
-                                text = "Notifications are disabled",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = themedAccentColor()
-                            )
-
-                            Text(
-                                text = "Allow notifications to receive reminders " +
-                                        "about upcoming campaign sessions.",
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-
-                            // Opens the application's notification settings in Android.
-                            Button(
-                                onClick = {
-                                    val intent = Intent(
-                                        Settings.ACTION_APP_NOTIFICATION_SETTINGS
-                                    ).apply {
-                                        putExtra(
-                                            Settings.EXTRA_APP_PACKAGE,
-                                            context.packageName
-                                        )
-                                    }
-
-                                    context.startActivity(intent)
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                                    containerColor = themedPrimaryActionColor(),
-                                    contentColor = themedPrimaryActionContentColor()
-                                )
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Text("Open Notification Settings")
+                                Text(
+                                    text = "Notifications are disabled",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = themedAccentColor()
+                                )
+
+                                Text(
+                                    text = "Allow notifications to receive reminders " +
+                                            "about upcoming campaign sessions.",
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+
+                                // Opens the application's notification settings in Android.
+                                Button(
+                                    onClick = {
+                                        val intent = Intent(
+                                            Settings.ACTION_APP_NOTIFICATION_SETTINGS
+                                        ).apply {
+                                            putExtra(
+                                                Settings.EXTRA_APP_PACKAGE,
+                                                context.packageName
+                                            )
+                                        }
+
+                                        context.startActivity(intent)
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = themedPrimaryActionColor(),
+                                        contentColor = themedPrimaryActionContentColor()
+                                    )
+                                ) {
+                                    Text("Open Notification Settings")
+                                }
                             }
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(8.dp))
-
                 // Reminder sent 24 hours before the session.
-                ReminderSetting(
-                    title = "24 hours before",
-                    description = "Receive a reminder one day before a session.",
-                    checked = reminderPreferences.reminder24Hours,
-                    onCheckedChange = viewModel::setReminder24Hours
-                )
+                item {
+                    ReminderSetting(
+                        title = "24 hours before",
+                        description = "Receive a reminder one day before a session.",
+                        checked = reminderPreferences.reminder24Hours,
+                        onCheckedChange = viewModel::setReminder24Hours
+                    )
+                }
 
                 // Reminder sent 3 hours before the session.
-                ReminderSetting(
-                    title = "3 hours before",
-                    description = "Receive a reminder three hours before a session.",
-                    checked = reminderPreferences.reminder3Hours,
-                    onCheckedChange = viewModel::setReminder3Hours
-                )
+                item {
+                    ReminderSetting(
+                        title = "3 hours before",
+                        description = "Receive a reminder three hours before a session.",
+                        checked = reminderPreferences.reminder3Hours,
+                        onCheckedChange = viewModel::setReminder3Hours
+                    )
+                }
 
                 // Reminder sent 1 hour before the session.
-                ReminderSetting(
-                    title = "1 hour before",
-                    description = "Receive a reminder one hour before a session.",
-                    checked = reminderPreferences.reminder1Hour,
-                    onCheckedChange = viewModel::setReminder1Hour
-                )
+                item {
+                    ReminderSetting(
+                        title = "1 hour before",
+                        description = "Receive a reminder one hour before a session.",
+                        checked = reminderPreferences.reminder1Hour,
+                        onCheckedChange = viewModel::setReminder1Hour
+                    )
+                }
 
                 // Reminder sent 15 minutes before the session.
-                ReminderSetting(
-                    title = "15 minutes before",
-                    description = "Receive a final reminder shortly before a session.",
-                    checked = reminderPreferences.reminder15Minutes,
-                    onCheckedChange = viewModel::setReminder15Minutes
-                )
-
-                Spacer(modifier = Modifier.weight(1f))
+                item {
+                    ReminderSetting(
+                        title = "15 minutes before",
+                        description = "Receive a final reminder shortly before a session.",
+                        checked = reminderPreferences.reminder15Minutes,
+                        onCheckedChange = viewModel::setReminder15Minutes
+                    )
+                }
 
                 // Returns the user to the previous screen.
-                Button(
-                    onClick = onBack,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                        containerColor = themedPrimaryActionColor(),
-                        contentColor = themedPrimaryActionContentColor()
-                    )
-                ) {
-                    Text("Back")
+                item {
+                    Button(
+                        onClick = onBack,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = themedPrimaryActionColor(),
+                            contentColor = themedPrimaryActionContentColor()
+                        )
+                    ) {
+                        Text("Back")
+                    }
                 }
             }
         }
@@ -261,7 +278,7 @@ private fun ReminderSetting(
         colors = CardDefaults.cardColors(
             containerColor = themedCardContainerColor()
         ),
-        border = androidx.compose.foundation.BorderStroke(
+        border = BorderStroke(
             1.dp,
             themedCardOutlineColor()
         )

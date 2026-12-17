@@ -15,7 +15,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -73,8 +75,9 @@ fun DiceSelectionContent(
     val primaryActionContentColor = themedPrimaryActionContentColor()
 
     Box(
-        modifier = modifier.fillMaxWidth()
+        modifier = modifier.fillMaxSize()
     ) {
+        // Keep the background fixed while the dice selection content scrolls.
         Image(
             painter = painterResource(id = backgroundImage),
             contentDescription = null,
@@ -82,9 +85,13 @@ fun DiceSelectionContent(
             contentScale = ContentScale.Crop
         )
 
+        // The entire dice selection screen can scroll in landscape.
+        // This prevents the lower controls and Ready to Roll button
+        // from being clipped when the available screen height is limited.
         Column(
             modifier = Modifier
-                .fillMaxWidth()
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
                 .padding(
                     horizontal = 10.dp,
                     vertical = 4.dp

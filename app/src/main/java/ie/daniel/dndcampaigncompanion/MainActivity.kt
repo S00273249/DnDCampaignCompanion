@@ -1,5 +1,6 @@
 package ie.daniel.dndcampaigncompanion
 
+import android.graphics.Color as AndroidColor
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -10,12 +11,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.rememberNavController
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import ie.daniel.dndcampaigncompanion.data.local.ThemePreference
 import ie.daniel.dndcampaigncompanion.feature.campaign.presentation.CampaignViewModel
 import ie.daniel.dndcampaigncompanion.feature.campaign.presentation.CampaignViewModelFactory
@@ -34,6 +38,7 @@ import ie.daniel.dndcampaigncompanion.feature.settings.presentation.ThemeSetting
 import ie.daniel.dndcampaigncompanion.navigation.AppNavigation
 import ie.daniel.dndcampaigncompanion.navigation.Screen
 import ie.daniel.dndcampaigncompanion.ui.theme.DnDCampaignCompanionTheme
+import ie.daniel.dndcampaigncompanion.ui.theme.DnDThemedBackground
 
 /**
  * Main entry point of the application.
@@ -72,6 +77,36 @@ class MainActivity : ComponentActivity() {
             DnDCampaignCompanionTheme(
                 darkTheme = darkTheme
             ) {
+
+                // Updates the system bar appearance to match the selected theme.
+                // This prevents Android's status bar and navigation bar from
+                // displaying a bright background when the application is in light mode.
+                SideEffect {
+                    // Allows the application background to extend behind system bars.
+                    WindowCompat.setDecorFitsSystemWindows(
+                        window,
+                        false
+                    )
+
+                    // Makes the system bar backgrounds transparent so the themed
+                    // application background can be seen behind them.
+                    window.statusBarColor = AndroidColor.TRANSPARENT
+                    window.navigationBarColor = AndroidColor.TRANSPARENT
+
+                    // Controls whether the system bar icons are dark or light.
+                    // Dark icons are easier to read against the light parchment theme.
+                    val windowInsetsController =
+                        WindowInsetsControllerCompat(
+                            window,
+                            window.decorView
+                        )
+
+                    windowInsetsController.isAppearanceLightStatusBars =
+                        !darkTheme
+
+                    windowInsetsController.isAppearanceLightNavigationBars =
+                        !darkTheme
+                }
 
                 // Creates and remembers the navigation controller.
                 // This manages navigation between the application's screens.
@@ -194,59 +229,66 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                // Scaffold provides the main layout structure for the application
-                // and supplies the padding needed to account for system bars.
-                Scaffold(
-                    modifier = Modifier.fillMaxSize()
-                ) { innerPadding ->
+                // Displays the application background behind all screens.
+                // The background automatically changes when the theme changes.
+                DnDThemedBackground {
 
-                    // Displays a loading indicator while the profile information
-                    // is being retrieved from the database and DataStore.
-                    if (profileUiState.isLoading) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(innerPadding),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CircularProgressIndicator()
+                    // Scaffold provides the main layout structure for the application
+                    // and supplies the padding needed to account for system bars.
+                    // Its transparent background allows the themed artwork to remain visible.
+                    Scaffold(
+                        modifier = Modifier.fillMaxSize(),
+                        containerColor = androidx.compose.ui.graphics.Color.Transparent
+                    ) { innerPadding ->
+
+                        // Displays a loading indicator while the profile information
+                        // is being retrieved from the database and DataStore.
+                        if (profileUiState.isLoading) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(innerPadding),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CircularProgressIndicator()
+                            }
+                        } else {
+
+                            // Checks whether the selected active profile exists
+                            // in the list of profiles retrieved by the database and DataStore.
+                            val hasValidActiveProfile =
+                                profileUiState.profiles.any {
+                                    it.id == profileUiState.activeProfileId
+                                }
+
+                            // Determines which screen should be displayed first.
+                            // Users with a valid active profile go to their campaigns.
+                            // Otherwise, they are taken to profile selection.
+                            val startDestination =
+                                if (hasValidActiveProfile) {
+                                    Screen.CAMPAIGNS
+                                } else {
+                                    Screen.PROFILE_SELECTION
+                                }
+
+                            // Sets up the application's navigation graph.
+                            // The shared ViewModels are passed into navigation so
+                            // the relevant screens can access their data and operations.
+                            AppNavigation(
+                                navController = navController,
+                                diceRollViewModel = diceRollViewModel,
+                                profileViewModel = profileViewModel,
+                                campaignViewModel = campaignViewModel,
+                                characterViewModel = characterViewModel,
+                                sessionViewModel = sessionViewModel,
+                                notificationSettingsViewModel =
+                                    notificationSettingsViewModel,
+                                themeSettingsViewModel =
+                                    themeSettingsViewModel,
+                                startDestination = startDestination,
+                                modifier = Modifier.padding(innerPadding)
+                            )
                         }
-                    } else {
-
-                        // Checks whether the selected active profile exists
-                        // in the list of profiles retrieved by the database and DataStore.
-                        val hasValidActiveProfile =
-                            profileUiState.profiles.any {
-                                it.id == profileUiState.activeProfileId
-                            }
-
-                        // Determines which screen should be displayed first.
-                        // Users with a valid active profile go to their campaigns.
-                        // Otherwise, they are taken to profile selection.
-                        val startDestination =
-                            if (hasValidActiveProfile) {
-                                Screen.CAMPAIGNS
-                            } else {
-                                Screen.PROFILE_SELECTION
-                            }
-
-                        // Sets up the application's navigation graph.
-                        // The shared ViewModels are passed into navigation so
-                        // the relevant screens can access their data and operations.
-                        AppNavigation(
-                            navController = navController,
-                            diceRollViewModel = diceRollViewModel,
-                            profileViewModel = profileViewModel,
-                            campaignViewModel = campaignViewModel,
-                            characterViewModel = characterViewModel,
-                            sessionViewModel = sessionViewModel,
-                            notificationSettingsViewModel =
-                                notificationSettingsViewModel,
-                            themeSettingsViewModel =
-                                themeSettingsViewModel,
-                            startDestination = startDestination,
-                            modifier = Modifier.padding(innerPadding)
-                        )
                     }
                 }
             }

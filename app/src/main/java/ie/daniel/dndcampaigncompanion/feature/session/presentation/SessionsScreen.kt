@@ -98,7 +98,9 @@ fun SessionsScreen(
                 contentScale = ContentScale.Crop
             )
 
-            Column(
+            // The entire page is placed inside one scrollable list.
+            // This allows the heading, buttons and session groups to scroll together.
+            LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
@@ -106,165 +108,186 @@ fun SessionsScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 // Returns to the campaign details screen.
-                Button(
-                    onClick = onBack,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = themedPrimaryActionColor(),
-                        contentColor = themedPrimaryActionContentColor()
-                    )
-                ) {
-                    Text("Back to Campaign")
-                }
-
-                Text(
-                    text = "Sessions",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = themedAccentColor()
-                )
-
-                // Only the Dungeon Master can create sessions.
-                if (isDungeonMaster) {
+                item {
                     Button(
-                        onClick = onCreateSession,
-                        modifier = Modifier.fillMaxWidth(),
+                        onClick = onBack,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = themedPrimaryActionColor(),
                             contentColor = themedPrimaryActionContentColor()
                         )
                     ) {
-                        Text("Create Session")
+                        Text("Back to Campaign")
+                    }
+                }
+
+                // Screen heading.
+                item {
+                    Text(
+                        text = "Sessions",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = themedAccentColor()
+                    )
+                }
+
+                // Only the Dungeon Master can create sessions.
+                if (isDungeonMaster) {
+                    item {
+                        Button(
+                            onClick = onCreateSession,
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = themedPrimaryActionColor(),
+                                contentColor = themedPrimaryActionContentColor()
+                            )
+                        ) {
+                            Text("Create Session")
+                        }
                     }
                 }
 
                 when {
                     sessionsState.isLoading -> {
                         // Displays a loading indicator while sessions are retrieved.
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            CircularProgressIndicator(
-                                color = themedAccentColor()
-                            )
+                        item {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 32.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                CircularProgressIndicator(
+                                    color = themedAccentColor()
+                                )
 
-                            Text("Loading sessions...")
+                                Text("Loading sessions...")
+                            }
                         }
                     }
 
                     sessionsState.errorMessage != null -> {
                         // Displays an error if sessions could not be retrieved.
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            Text(
-                                text = sessionsState.errorMessage
-                                    ?: "Unable to load sessions.",
-                                color = MaterialTheme.colorScheme.error
-                            )
+                        item {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 32.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Text(
+                                    text = sessionsState.errorMessage
+                                        ?: "Unable to load sessions.",
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            }
                         }
                     }
 
                     sessionsState.sessions.isEmpty() -> {
                         // Displayed when the campaign has no sessions yet.
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            Text(
-                                text = "No sessions yet.",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = themedAccentColor()
-                            )
+                        item {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 32.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Text(
+                                    text = "No sessions yet.",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = themedAccentColor()
+                                )
 
-                            Text(
-                                text = "Sessions created for this campaign will appear here.",
-                                style = MaterialTheme.typography.bodyMedium
-                            )
+                                Text(
+                                    text = "Sessions created for this campaign will appear here.",
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                            }
                         }
                     }
 
                     else -> {
                         // Displays sessions grouped by status.
-                        LazyColumn(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(16.dp)
-                        ) {
-                            if (inProgressSessions.isNotEmpty()) {
-                                item {
-                                    SessionSectionHeader("In Progress")
-                                }
-
-                                items(inProgressSessions) { session ->
-                                    SessionCard(
-                                        sessionTitle = session.title,
-                                        sessionDescription = session.description,
-                                        sessionStatus = "In Progress",
-                                        onClick = {
-                                            onSessionSelected(session.id)
-                                        }
-                                    )
-                                }
+                        // Each group and session card is part of the same scrollable page.
+                        if (inProgressSessions.isNotEmpty()) {
+                            item {
+                                SessionSectionHeader("In Progress")
                             }
 
-                            if (upcomingSessions.isNotEmpty()) {
-                                item {
-                                    SessionSectionHeader("Upcoming")
-                                }
+                            items(
+                                items = inProgressSessions,
+                                key = { session -> session.id }
+                            ) { session ->
+                                SessionCard(
+                                    sessionTitle = session.title,
+                                    sessionDescription = session.description,
+                                    sessionStatus = "In Progress",
+                                    onClick = {
+                                        onSessionSelected(session.id)
+                                    }
+                                )
+                            }
+                        }
 
-                                items(upcomingSessions) { session ->
-                                    SessionCard(
-                                        sessionTitle = session.title,
-                                        sessionDescription = session.description,
-                                        sessionStatus = "Planned",
-                                        onClick = {
-                                            onSessionSelected(session.id)
-                                        }
-                                    )
-                                }
+                        if (upcomingSessions.isNotEmpty()) {
+                            item {
+                                SessionSectionHeader("Upcoming")
                             }
 
-                            if (completedSessions.isNotEmpty()) {
-                                item {
-                                    SessionSectionHeader("Completed")
-                                }
+                            items(
+                                items = upcomingSessions,
+                                key = { session -> session.id }
+                            ) { session ->
+                                SessionCard(
+                                    sessionTitle = session.title,
+                                    sessionDescription = session.description,
+                                    sessionStatus = "Planned",
+                                    onClick = {
+                                        onSessionSelected(session.id)
+                                    }
+                                )
+                            }
+                        }
 
-                                items(completedSessions) { session ->
-                                    SessionCard(
-                                        sessionTitle = session.title,
-                                        sessionDescription = session.description,
-                                        sessionStatus = "Completed",
-                                        onClick = {
-                                            onSessionSelected(session.id)
-                                        }
-                                    )
-                                }
+                        if (completedSessions.isNotEmpty()) {
+                            item {
+                                SessionSectionHeader("Completed")
                             }
 
-                            if (cancelledSessions.isNotEmpty()) {
-                                item {
-                                    SessionSectionHeader("Cancelled")
-                                }
+                            items(
+                                items = completedSessions,
+                                key = { session -> session.id }
+                            ) { session ->
+                                SessionCard(
+                                    sessionTitle = session.title,
+                                    sessionDescription = session.description,
+                                    sessionStatus = "Completed",
+                                    onClick = {
+                                        onSessionSelected(session.id)
+                                    }
+                                )
+                            }
+                        }
 
-                                items(cancelledSessions) { session ->
-                                    SessionCard(
-                                        sessionTitle = session.title,
-                                        sessionDescription = session.description,
-                                        sessionStatus = "Cancelled",
-                                        onClick = {
-                                            onSessionSelected(session.id)
-                                        }
-                                    )
-                                }
+                        if (cancelledSessions.isNotEmpty()) {
+                            item {
+                                SessionSectionHeader("Cancelled")
+                            }
+
+                            items(
+                                items = cancelledSessions,
+                                key = { session -> session.id }
+                            ) { session ->
+                                SessionCard(
+                                    sessionTitle = session.title,
+                                    sessionDescription = session.description,
+                                    sessionStatus = "Cancelled",
+                                    onClick = {
+                                        onSessionSelected(session.id)
+                                    }
+                                )
                             }
                         }
                     }

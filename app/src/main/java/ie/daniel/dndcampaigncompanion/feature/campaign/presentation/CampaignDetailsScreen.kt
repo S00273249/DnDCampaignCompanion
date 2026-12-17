@@ -1,6 +1,7 @@
 package ie.daniel.dndcampaigncompanion.feature.campaign.presentation
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +24,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
@@ -75,6 +77,13 @@ fun CampaignDetailsScreen(
                 currentMembership?.membership?.role == CampaignRole.PLAYER
 
     val isLightTheme = MaterialTheme.colorScheme.background.luminance() > 0.5f
+
+    // Body text needs to contrast with both the light parchment and dark leather backgrounds.
+    val bodyTextColor = if (isLightTheme) {
+        Color(0xFF3E3028)
+    } else {
+        Color(0xFFF1E6D0)
+    }
 
     val backgroundImage = if (isLightTheme) {
         R.drawable.arcane_handmade_paper_background
@@ -185,7 +194,8 @@ fun CampaignDetailsScreen(
                                 campaign.description?.let {
                                     Text(
                                         text = it,
-                                        style = MaterialTheme.typography.bodyLarge
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = bodyTextColor
                                     )
                                 }
 
@@ -253,7 +263,7 @@ fun CampaignDetailsScreen(
                                 colors = CardDefaults.cardColors(
                                     containerColor = themedCardContainerColor()
                                 ),
-                                border = androidx.compose.foundation.BorderStroke(
+                                border = BorderStroke(
                                     width = 1.dp,
                                     color = themedCardOutlineColor()
                                 )
@@ -270,22 +280,26 @@ fun CampaignDetailsScreen(
 
                                     DetailRow(
                                         label = "Setting",
-                                        value = campaign.setting ?: "Not specified"
+                                        value = campaign.setting ?: "Not specified",
+                                        bodyTextColor = bodyTextColor
                                     )
 
                                     DetailRow(
                                         label = "Location",
-                                        value = campaign.location ?: "Not specified"
+                                        value = campaign.location ?: "Not specified",
+                                        bodyTextColor = bodyTextColor
                                     )
 
                                     DetailRow(
                                         label = "Starting Date",
-                                        value = formattedDate
+                                        value = formattedDate,
+                                        bodyTextColor = bodyTextColor
                                     )
 
                                     DetailRow(
                                         label = "Maximum Players",
-                                        value = campaign.maxPlayers.toString()
+                                        value = campaign.maxPlayers.toString(),
+                                        bodyTextColor = bodyTextColor
                                     )
                                 }
                             }
@@ -297,7 +311,7 @@ fun CampaignDetailsScreen(
                                 colors = CardDefaults.cardColors(
                                     containerColor = themedCardContainerColor()
                                 ),
-                                border = androidx.compose.foundation.BorderStroke(
+                                border = BorderStroke(
                                     width = 1.dp,
                                     color = themedCardOutlineColor()
                                 )
@@ -314,7 +328,8 @@ fun CampaignDetailsScreen(
 
                                     Text(
                                         text = "$activePlayerCount / ${campaign.maxPlayers} players",
-                                        style = MaterialTheme.typography.bodyMedium
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = bodyTextColor
                                     )
 
                                     HorizontalDivider(
@@ -338,7 +353,8 @@ fun CampaignDetailsScreen(
                                                 Text(
                                                     text = member.profile?.username
                                                         ?: "Unknown profile",
-                                                    style = MaterialTheme.typography.bodyMedium
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    color = bodyTextColor
                                                 )
                                             }
                                         }
@@ -360,7 +376,8 @@ fun CampaignDetailsScreen(
                                                 Text(
                                                     text = member.profile?.username
                                                         ?: "Unknown profile",
-                                                    style = MaterialTheme.typography.bodyMedium
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    color = bodyTextColor
                                                 )
 
                                                 val character = member.character
@@ -382,14 +399,14 @@ fun CampaignDetailsScreen(
                                                         Text(
                                                             text = characterDescription,
                                                             style = MaterialTheme.typography.bodySmall,
-                                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                            color = bodyTextColor
                                                         )
                                                     }
                                                 } else {
                                                     Text(
                                                         text = "No character assigned",
                                                         style = MaterialTheme.typography.bodySmall,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                        color = bodyTextColor
                                                     )
                                                 }
                                             }
@@ -407,7 +424,8 @@ fun CampaignDetailsScreen(
 @Composable
 private fun DetailRow(
     label: String,
-    value: String
+    value: String,
+    bodyTextColor: Color
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -422,7 +440,8 @@ private fun DetailRow(
 
         Text(
             text = value,
-            style = MaterialTheme.typography.bodyMedium
+            style = MaterialTheme.typography.bodyMedium,
+            color = bodyTextColor
         )
     }
 }

@@ -1,5 +1,6 @@
 package ie.daniel.dndcampaigncompanion.feature.profile.presentation
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -63,134 +65,141 @@ fun ProfileManagementScreen(
             contentScale = ContentScale.Crop
         )
 
-        Column(
+        // The entire screen is placed inside one scrollable list.
+        // This allows the heading, profiles and buttons to scroll together.
+        LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Text(
-                text = "Manage Profiles",
-                style = MaterialTheme.typography.headlineMedium,
-                color = themedAccentColor()
-            )
+            // Screen heading.
+            item {
+                Text(
+                    text = "Manage Profiles",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = themedAccentColor()
+                )
+            }
 
-            Text(
-                text = "Manage the profiles stored on this device.",
-                style = MaterialTheme.typography.bodyLarge
-            )
+            // Screen description.
+            item {
+                Text(
+                    text = "Manage the profiles stored on this device.",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
 
             // Display different content depending on the current profile loading state.
             when {
                 // Show a loading indicator while the profile list is being retrieved.
                 uiState.isLoading -> {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        CircularProgressIndicator(
-                            color = themedAccentColor()
-                        )
+                    item {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 32.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            CircularProgressIndicator(
+                                color = themedAccentColor()
+                            )
+                        }
                     }
                 }
 
                 // Show a message when there are no profiles stored on the device.
                 uiState.profiles.isEmpty() -> {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Text(
-                            text = "No profiles have been created yet.",
-                            color = themedAccentColor()
-                        )
+                    item {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 32.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Text(
+                                text = "No profiles have been created yet.",
+                                color = themedAccentColor()
+                            )
+                        }
                     }
                 }
 
                 else -> {
-                    // LazyColumn only composes the profile cards that are currently needed on screen.
-                    LazyColumn(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        // Create one list item for each saved profile.
-                        // The profile ID provides a stable key for Compose.
-                        items(
-                            items = uiState.profiles,
-                            key = { profile -> profile.id }
-                        ) { profile ->
-                            // Check whether this profile is the one currently selected on the device.
-                            val isActive =
-                                profile.id == uiState.activeProfileId
+                    // Create one list item for each saved profile.
+                    // The profile ID provides a stable key for Compose.
+                    items(
+                        items = uiState.profiles,
+                        key = { profile -> profile.id }
+                    ) { profile ->
+                        // Check whether this profile is the one currently selected on the device.
+                        val isActive =
+                            profile.id == uiState.activeProfileId
 
-                            Card(
-                                modifier = Modifier.fillMaxWidth(),
-                                colors = CardDefaults.cardColors(
-                                    containerColor = themedCardContainerColor()
-                                ),
-                                border = androidx.compose.foundation.BorderStroke(
-                                    1.dp,
-                                    themedCardOutlineColor()
-                                )
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(
+                                containerColor = themedCardContainerColor()
+                            ),
+                            border = BorderStroke(
+                                1.dp,
+                                themedCardOutlineColor()
+                            )
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                Column(
-                                    modifier = Modifier.padding(16.dp),
-                                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                                Text(
+                                    text = profile.username,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = themedAccentColor()
+                                )
+
+                                // Display the profile's current activation status.
+                                Text(
+                                    text = if (isActive) {
+                                        "Currently active"
+                                    } else {
+                                        "Not currently active"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Text(
-                                        text = profile.username,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = themedAccentColor()
-                                    )
-
-                                    // Display the profile's current activation status.
-                                    Text(
-                                        text = if (isActive) {
-                                            "Currently active"
-                                        } else {
-                                            "Not currently active"
+                                    // Open the editing screen for this profile.
+                                    OutlinedButton(
+                                        onClick = {
+                                            onEditProfile(profile.id)
                                         },
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        modifier = Modifier.weight(1f)
                                     ) {
-                                        // Open the editing screen for this profile.
-                                        OutlinedButton(
-                                            onClick = {
-                                                onEditProfile(profile.id)
-                                            },
-                                            modifier = Modifier.weight(1f)
-                                        ) {
-                                            Text(
-                                                text = "Edit",
-                                                color = themedAccentColor()
-                                            )
-                                        }
+                                        Text(
+                                            text = "Edit",
+                                            color = themedAccentColor()
+                                        )
+                                    }
 
-                                        // Only show the switch button for profiles that are not already active.
-                                        if (!isActive) {
-                                            Button(
-                                                onClick = {
-                                                    onSwitchProfile(profile.id)
-                                                },
-                                                modifier = Modifier.weight(1f),
-                                                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                                                    containerColor = themedPrimaryActionColor(),
-                                                    contentColor = themedPrimaryActionContentColor()
-                                                )
-                                            ) {
-                                                Text("Switch")
-                                            }
+                                    // Only show the switch button for profiles that are not already active.
+                                    if (!isActive) {
+                                        Button(
+                                            onClick = {
+                                                onSwitchProfile(profile.id)
+                                            },
+                                            modifier = Modifier.weight(1f),
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = themedPrimaryActionColor(),
+                                                contentColor = themedPrimaryActionContentColor()
+                                            )
+                                        ) {
+                                            Text("Switch")
                                         }
                                     }
                                 }
@@ -201,26 +210,30 @@ fun ProfileManagementScreen(
             }
 
             // Navigate to the profile creation screen.
-            Button(
-                onClick = onCreateProfile,
-                modifier = Modifier.fillMaxWidth(),
-                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                    containerColor = themedPrimaryActionColor(),
-                    contentColor = themedPrimaryActionContentColor()
-                )
-            ) {
-                Text("Create New Profile")
+            item {
+                Button(
+                    onClick = onCreateProfile,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = themedPrimaryActionColor(),
+                        contentColor = themedPrimaryActionContentColor()
+                    )
+                ) {
+                    Text("Create New Profile")
+                }
             }
 
             // Return to the previous screen.
-            OutlinedButton(
-                onClick = onBack,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    text = "Back",
-                    color = themedAccentColor()
-                )
+            item {
+                OutlinedButton(
+                    onClick = onBack,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "Back",
+                        color = themedAccentColor()
+                    )
+                }
             }
         }
     }

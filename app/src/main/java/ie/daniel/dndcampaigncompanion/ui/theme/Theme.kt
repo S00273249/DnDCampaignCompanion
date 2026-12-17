@@ -1,9 +1,16 @@
 package ie.daniel.dndcampaigncompanion.ui.theme
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import ie.daniel.dndcampaigncompanion.R
 
 /**
  * Ember dark theme colour scheme.
@@ -93,4 +100,43 @@ fun DnDCampaignCompanionTheme(
         typography = Typography,
         content = content
     )
+}
+
+/**
+ * Displays the background artwork for the currently selected theme.
+ *
+ * The image fills the available screen space and sits behind the
+ * application's interface so the texture can also be seen around
+ * screens and behind transparent areas.
+ */
+@Composable
+fun DnDThemedBackground(
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    // Determines which theme is currently being displayed.
+    val isLightTheme =
+        MaterialTheme.colorScheme.background.red > 0.5f
+
+    // Selects the matching background image for the current theme.
+    val backgroundImage = if (isLightTheme) {
+        R.drawable.arcane_handmade_paper_background
+    } else {
+        R.drawable.ember_leather_background
+    }
+
+    Box(
+        modifier = modifier.fillMaxSize()
+    ) {
+        // Displays the theme artwork across the entire background.
+        Image(
+            painter = painterResource(id = backgroundImage),
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.Crop
+        )
+
+        // Displays the application interface above the background.
+        content()
+    }
 }
