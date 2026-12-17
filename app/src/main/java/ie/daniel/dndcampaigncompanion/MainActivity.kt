@@ -10,12 +10,19 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.rememberNavController
 import androidx.core.view.WindowCompat
@@ -45,6 +52,9 @@ import ie.daniel.dndcampaigncompanion.ui.theme.DnDThemedBackground
  *
  * Sets up the Jetpack Compose interface, creates the required ViewModels
  * and controls the initial navigation based on the user's active profile.
+ *
+ * Also applies the selected application theme.
+ * Automatic theme selection uses the device's ambient light sensor.
  */
 class MainActivity : ComponentActivity() {
 
@@ -60,19 +70,88 @@ class MainActivity : ComponentActivity() {
         val appContainer =
             (application as DndCampaignApplication).appContainer
 
+        // Creates the ambient light sensor manager for automatic theme selection.
+        val ambientLightSensor = AmbientLightSensor(this)
+
         // Sets up the Jetpack Compose interface using the application's theme.
         setContent {
 
             // Observes the saved application theme preference.
-            // Automatic temporarily defaults to Ember until the ambient light sensor
-            // is implemented in Phase 3.
             val themePreference by appContainer.activeProfileDataStore
                 .themePreference.collectAsState(
                     initial = ThemePreference.AUTOMATIC
                 )
 
-            // Determines whether the dark Ember theme should be displayed.
-            val darkTheme = themePreference != ThemePreference.LIGHT
+            // Remembers the theme selected by the ambient light sensor.
+            // Automatic initially defaults to Ember Dark until a sensor reading is received.
+            var sensorDarkTheme by remember {
+                mutableStateOf(true)
+            }
+
+            // Observes the lifecycle of the current activity.
+            val lifecycleOwner = LocalLifecycleOwner.current
+
+            // Starts or stops sensor monitoring depending on the selected theme preference
+            // and whether the application is currently active.
+            DisposableEffect(
+                themePreference,
+                lifecycleOwner
+            ) {
+                // Handles activity lifecycle events while Automatic mode is active.
+                val lifecycleObserver = LifecycleEventObserver { _, event ->
+
+                    when (event) {
+                        // Start monitoring when the activity becomes active.
+                        Lifecycle.Event.ON_START -> {
+                            if (
+                                themePreference == ThemePreference.AUTOMATIC &&
+                                ambientLightSensor.isAvailable
+                            ) {
+                                ambientLightSensor.start { isDark ->
+                                    sensorDarkTheme = isDark
+                                }
+                            }
+                        }
+
+                        // Stop monitoring when the activity moves into the background.
+                        Lifecycle.Event.ON_STOP -> {
+                            ambientLightSensor.stop()
+                        }
+
+                        else -> Unit
+                    }
+                }
+
+                // Register the lifecycle observer.
+                lifecycleOwner.lifecycle.addObserver(lifecycleObserver)
+
+                // If the activity is already started, begin monitoring immediately.
+                if (
+                    lifecycleOwner.lifecycle.currentState.isAtLeast(
+                        Lifecycle.State.STARTED
+                    ) &&
+                    themePreference == ThemePreference.AUTOMATIC &&
+                    ambientLightSensor.isAvailable
+                ) {
+                    ambientLightSensor.start { isDark ->
+                        sensorDarkTheme = isDark
+                    }
+                }
+
+                // Remove the lifecycle observer and stop the sensor when this effect ends.
+                onDispose {
+                    lifecycleOwner.lifecycle.removeObserver(lifecycleObserver)
+                    ambientLightSensor.stop()
+                }
+            }
+
+            // Determines the effective theme.
+            // Manual Light and Dark preferences always override the sensor.
+            val darkTheme = when (themePreference) {
+                ThemePreference.AUTOMATIC -> sensorDarkTheme
+                ThemePreference.LIGHT -> false
+                ThemePreference.DARK -> true
+            }
 
             DnDCampaignCompanionTheme(
                 darkTheme = darkTheme
