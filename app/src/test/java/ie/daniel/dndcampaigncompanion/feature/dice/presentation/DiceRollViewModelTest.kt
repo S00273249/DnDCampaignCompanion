@@ -1,18 +1,32 @@
 package ie.daniel.dndcampaigncompanion.feature.dice.presentation
 
+import ie.daniel.dndcampaigncompanion.data.repository.DiceRollRepository
 import ie.daniel.dndcampaigncompanion.feature.dice.domain.DiceType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.mockito.Mockito.mock
 
 class DiceRollViewModelTest {
 
+    // Creates a ViewModel for testing without connecting to the real database.
+    // The mocked repository stands in for the real DiceRollRepository.
+    private fun createViewModel(): DiceRollViewModel {
+        val repository = mock(DiceRollRepository::class.java)
+
+        // Start with one D6 selected so most tests have a valid dice selection.
+        return DiceRollViewModel(repository).apply {
+            updateDiceQuantity(DiceType.D6, 1)
+        }
+    }
+
     @Test
     fun `starts in selection stage`() {
-        val viewModel = DiceRollViewModel()
+        val viewModel = createViewModel()
 
+        // The dice roller should initially show the dice selection stage.
         assertEquals(
             DiceRollStage.SELECTION,
             viewModel.uiState.value.stage
@@ -21,8 +35,9 @@ class DiceRollViewModelTest {
 
     @Test
     fun `confirming selection moves to awaiting shake`() {
-        val viewModel = DiceRollViewModel()
+        val viewModel = createViewModel()
 
+        // Confirming the dice selection should prepare the roller for a shake.
         viewModel.confirmSelection()
 
         assertEquals(
@@ -33,56 +48,73 @@ class DiceRollViewModelTest {
 
     @Test
     fun `shake triggers rolling stage and generates result`() {
-        val viewModel = DiceRollViewModel()
+        val viewModel = createViewModel()
 
+        // Confirm the selection first, then simulate shaking the device.
         viewModel.confirmSelection()
         viewModel.onShakeDetected()
 
+        // The roller should enter the rolling stage.
         assertEquals(
             DiceRollStage.ROLLING,
             viewModel.uiState.value.stage
         )
 
+        // A result should be generated and stored while the animation plays.
         assertNotNull(viewModel.uiState.value.pendingResult)
     }
 
     @Test
     fun `completing animation moves to results and saves history`() {
-        val viewModel = DiceRollViewModel()
+        val viewModel = createViewModel()
 
+        // Simulate the complete rolling process.
         viewModel.confirmSelection()
         viewModel.onShakeDetected()
         viewModel.completeRollAnimation()
 
         val state = viewModel.uiState.value
 
+        // Once the animation finishes, the results screen should appear.
         assertEquals(DiceRollStage.RESULTS, state.stage)
+
+        // The completed roll should become the latest result.
         assertNotNull(state.latestResult)
+
+        // The temporary result should no longer be pending.
         assertNull(state.pendingResult)
+
+        // The completed roll should be added to the roll history.
         assertEquals(1, state.rollHistory.size)
     }
 
     @Test
     fun `shake is ignored before selection is confirmed`() {
-        val viewModel = DiceRollViewModel()
+        val viewModel = createViewModel()
 
+        // Try to shake the dice without confirming the selection.
         viewModel.onShakeDetected()
 
+        // The roller should remain on the selection screen.
         assertEquals(
             DiceRollStage.SELECTION,
             viewModel.uiState.value.stage
         )
 
+        // No roll should have been generated.
         assertNull(viewModel.uiState.value.pendingResult)
     }
 
     @Test
     fun `returning from results restores selection stage`() {
-        val viewModel = DiceRollViewModel()
+        val viewModel = createViewModel()
 
+        // Complete a roll so that the results screen is reached.
         viewModel.confirmSelection()
         viewModel.onShakeDetected()
         viewModel.completeRollAnimation()
+
+        // Return to the dice selection screen.
         viewModel.returnToSelection()
 
         assertEquals(
@@ -93,10 +125,12 @@ class DiceRollViewModelTest {
 
     @Test
     fun `dice quantities can be updated`() {
-        val viewModel = DiceRollViewModel()
+        val viewModel = createViewModel()
 
+        // Change the selected quantity of D6 dice from one to three.
         viewModel.updateDiceQuantity(DiceType.D6, 3)
 
+        // Check that the ViewModel stores the new quantity.
         assertEquals(
             3,
             viewModel.uiState.value.diceQuantities[DiceType.D6]
@@ -105,18 +139,55 @@ class DiceRollViewModelTest {
 
     @Test
     fun `duplicate shake does not generate another roll`() {
-        val viewModel = DiceRollViewModel()
+        val viewModel = createViewModel()
 
+        // Trigger the first roll.
         viewModel.confirmSelection()
         viewModel.onShakeDetected()
 
+        // Keep a reference to the result generated by the first shake.
         val firstResult = viewModel.uiState.value.pendingResult
 
+        // Try to trigger another roll while the first is still rolling.
         viewModel.onShakeDetected()
 
+        // The second shake should not replace or generate another result.
         assertEquals(
             firstResult,
             viewModel.uiState.value.pendingResult
+        )
+    }
+
+    @Test
+    fun `selection cannot be confirmed without dice`() {
+        val viewModel = createViewModel()
+
+        // Remove the initial dice selection to create an empty selection.
+        viewModel.resetConfiguration()
+
+        // Try to proceed without selecting any dice.
+        viewModel.confirmSelection()
+
+        // The roller should remain on the selection stage.
+        assertEquals(
+            DiceRollStage.SELECTION,
+            viewModel.uiState.value.stage
+        )
+
+        // The selection should still contain no dice.
+        assertTrue(viewModel.uiState.value.diceQuantities.isEmpty())
+    }
+
+    @Test
+    fun `setting dice quantity to zero removes it from selection`() {
+        val viewModel = createViewModel()
+
+        // Set the quantity of D6 dice to zero to deselect them.
+        viewModel.updateDiceQuantity(DiceType.D6, 0)
+
+        // The D6 entry should be removed instead of stored with quantity zero.
+        assertTrue(
+            viewModel.uiState.value.diceQuantities.isEmpty()
         )
     }
 }
