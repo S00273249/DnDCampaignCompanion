@@ -14,6 +14,9 @@ import kotlinx.coroutines.flow.Flow
  * This DAO allows characters to be assigned to campaigns, updated, retrieved
  * and moved between active and inactive status. It also provides queries for
  * checking a user's current assignment and viewing character participation history.
+ *
+ * Room generates the implementation of this interface at compile time,
+ * allowing the repository to call these methods without writing SQL execution code.
  */
 @Dao
 interface CampaignCharacterDao {
@@ -27,6 +30,7 @@ interface CampaignCharacterDao {
     )
 
     // Updates an existing character assignment using its primary key.
+    // Room determines which database row to update from the entity's ID.
     @Update
     suspend fun updateCampaignCharacter(
         campaignCharacter: CampaignCharacterEntity
@@ -34,6 +38,7 @@ interface CampaignCharacterDao {
 
     // Retrieves a campaign character assignment using its unique ID.
     // Returns null if no matching assignment is found.
+    // suspend allows this one-time database query to run inside a coroutine.
     @Query("SELECT * FROM campaign_characters WHERE id = :id")
     suspend fun getCampaignCharacterById(
         id: String
@@ -71,6 +76,7 @@ interface CampaignCharacterDao {
     // Retrieves the history of a specific character within a particular campaign.
     // Results are ordered by joinedAt in descending order, so the most recent
     // assignment appears first.
+    // Flow allows observers to receive updated history when records change.
     @Query("""
         SELECT * FROM campaign_characters
         WHERE campaignId = :campaignId
@@ -97,6 +103,7 @@ interface CampaignCharacterDao {
     // Finds the most recent previous assignment of a character to a campaign
     // by a specific user. This includes inactive assignments.
     // LIMIT 1 ensures that only the latest matching assignment is returned.
+    // This can be used to check whether an old assignment can be reactivated.
     @Query("""
         SELECT * FROM campaign_characters
         WHERE campaignId = :campaignId
@@ -113,6 +120,7 @@ interface CampaignCharacterDao {
 
     // Marks a character assignment as inactive when the user leaves a campaign.
     // The leftAt field records when the assignment ended.
+    // The record is retained so previous participation can still be retrieved.
     @Query("""
         UPDATE campaign_characters
         SET isActive = 0, leftAt = :leftAt
@@ -137,6 +145,7 @@ interface CampaignCharacterDao {
 
     // Checks whether a user currently has an active character in a campaign.
     // EXISTS returns true if at least one matching record is found, otherwise false.
+    // This checks for existence without retrieving the full entity.
     @Query("""
         SELECT EXISTS(
             SELECT 1 FROM campaign_characters
@@ -152,6 +161,7 @@ interface CampaignCharacterDao {
 
     // Counts the number of active character assignments in a campaign.
     // Inactive assignments are excluded from the count.
+    // COUNT returns a single number rather than a list of database records.
     @Query("""
         SELECT COUNT(*) FROM campaign_characters
         WHERE campaignId = :campaignId

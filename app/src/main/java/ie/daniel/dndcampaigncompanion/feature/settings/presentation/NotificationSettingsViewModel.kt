@@ -15,26 +15,42 @@ import kotlinx.coroutines.launch
  *
  * Observes reminder settings from DataStore and updates scheduled
  * WorkManager tasks whenever a reminder preference changes.
+ *
+ * The ViewModel connects the settings UI to the data layer,
+ * keeping persistence and reminder scheduling out of the composable.
  */
 class NotificationSettingsViewModel(
     private val activeProfileDataStore: ActiveProfileDataStore,
     private val sessionRepository: SessionRepository
 ) : ViewModel() {
 
-    // Observes the saved reminder preferences from DataStore.
-    // The settings are shared with the UI and update automatically
-    // whenever the user changes one of the reminder options.
+    // Converts the DataStore Flow into a StateFlow that the UI can observe.
+    // The settings automatically update whenever a saved preference changes.
     val reminderPreferences: StateFlow<SessionReminderPreferences> =
         activeProfileDataStore.sessionReminderPreferences.stateIn(
+            // Uses the ViewModel's coroutine scope, so collection is
+            // cancelled automatically when the ViewModel is cleared.
             scope = viewModelScope,
+
+            // Collects the upstream Flow while the UI is subscribed.
+            // Keeps it active for 5 seconds after the last subscriber
+            // disappears, avoiding unnecessary restarts during transitions.
             started = SharingStarted.WhileSubscribed(5000),
+
+            // Provides default reminder settings before DataStore
+            // emits the user's saved preferences.
             initialValue = SessionReminderPreferences()
         )
 
     // Enables or disables the 24-hour reminder.
     fun setReminder24Hours(enabled: Boolean) {
+        // Launches the suspend operation without blocking the UI.
         viewModelScope.launch {
+            // Saves the new preference to persistent storage.
             activeProfileDataStore.setReminder24Hours(enabled)
+
+            // Recalculates scheduled reminders so existing sessions
+            // use the updated preference rather than the previous setting.
             refreshScheduledReminders()
         }
     }
@@ -70,6 +86,9 @@ class NotificationSettingsViewModel(
      * sessions that were scheduled before the preferences were changed.
      */
     private suspend fun refreshScheduledReminders() {
+        // Delegates reminder scheduling to the repository.
+        // The repository handles finding planned sessions and
+        // updating their scheduled reminder work.
         sessionRepository.rescheduleAllPlannedSessionReminders()
     }
 }

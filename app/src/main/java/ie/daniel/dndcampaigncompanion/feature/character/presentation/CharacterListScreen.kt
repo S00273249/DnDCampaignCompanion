@@ -49,10 +49,12 @@ fun CharacterListScreen(
     onBack: () -> Unit
 ) {
     // Observe the character list state from the ViewModel.
-    // This provides the characters for the active profile, along with
-    // loading and error information.
+    // The state contains the characters for the active profile,
+    // along with loading, error and profile selection information.
     val uiState by viewModel.listUiState.collectAsState()
 
+    // Select the background artwork based on the active theme.
+    // Luminance distinguishes the light parchment theme from the dark leather theme.
     val isLightTheme = MaterialTheme.colorScheme.background.luminance() > 0.5f
 
     val backgroundImage = if (isLightTheme) {
@@ -72,6 +74,8 @@ fun CharacterListScreen(
             contentScale = ContentScale.Crop
         )
 
+        // Scaffold provides the app bar and floating action button.
+        // Its transparent container allows the background artwork to remain visible.
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,
@@ -84,6 +88,7 @@ fun CharacterListScreen(
                         )
                     },
                     navigationIcon = {
+                        // Return to the previous screen through the navigation callback.
                         TextButton(onClick = onBack) {
                             Text(
                                 text = "Back",
@@ -97,6 +102,7 @@ fun CharacterListScreen(
                 )
             },
             floatingActionButton = {
+                // Opens the character creation screen.
                 FloatingActionButton(
                     onClick = onCreateCharacter,
                     containerColor = themedPrimaryActionColor(),
@@ -107,6 +113,7 @@ fun CharacterListScreen(
             }
         ) { innerPadding ->
 
+            // Display the appropriate content based on the current list state.
             when {
                 // Show a loading indicator while the character list is being retrieved.
                 uiState.isLoading -> {
@@ -184,7 +191,8 @@ fun CharacterListScreen(
 
                 else -> {
                     // Display the saved characters in a scrollable list.
-                    // LazyColumn only composes the items needed for the visible list.
+                    // LazyColumn only composes the items needed for the visible list,
+                    // making it more efficient than rendering every item at once.
                     LazyColumn(
                         modifier = Modifier
                             .fillMaxSize()
@@ -192,14 +200,16 @@ fun CharacterListScreen(
                         contentPadding = PaddingValues(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        // Use each character's ID as a stable key for Compose.
+                        // Use each character's ID as a stable key.
+                        // Compose can use these keys to track items correctly
+                        // when the list changes or recomposes.
                         items(
                             items = uiState.characters,
                             key = { character -> character.id }
                         ) { character ->
 
                             // Each character is displayed inside a clickable themed card.
-                            // Selecting the card passes its ID to the navigation callback.
+                            // Selecting a card passes its ID to the navigation callback.
                             Card(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -218,19 +228,21 @@ fun CharacterListScreen(
                                     modifier = Modifier.padding(16.dp),
                                     verticalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
+                                    // Display the character's name as the card heading.
                                     Text(
                                         text = character.name,
                                         style = MaterialTheme.typography.titleMedium,
                                         color = themedAccentColor()
                                     )
 
-                                    // Combine the species and class into a short summary.
+                                    // Combine species and class into a short summary.
                                     // Missing values are excluded from the resulting text.
                                     val characterDetails = listOfNotNull(
                                         character.species,
                                         character.characterClass
                                     ).joinToString(" • ")
 
+                                    // Only display the summary when at least one value exists.
                                     if (characterDetails.isNotBlank()) {
                                         Text(
                                             text = characterDetails,

@@ -48,6 +48,12 @@ import ie.daniel.dndcampaigncompanion.feature.settings.presentation.ThemeSetting
  *
  * Receives the shared ViewModels and NavController so that screens can
  * access application data and navigate to other destinations.
+ *
+ * Each composable defines a navigation destination and provides its screen
+ * with the ViewModel and callbacks it needs.
+ *
+ * The NavController manages the navigation back stack, allowing the app
+ * to move between screens and return to previous destinations.
  */
 @Composable
 fun AppNavigation(
@@ -59,18 +65,22 @@ fun AppNavigation(
     sessionViewModel: SessionViewModel,
     notificationSettingsViewModel: NotificationSettingsViewModel,
     themeSettingsViewModel: ThemeSettingsViewModel,
-    startDestination: String = Screen.PROFILE_SELECTION,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    startDestination: String = Screen.PROFILE_SELECTION
 ) {
+    // NavHost contains all available destinations and controls which screen is displayed.
     NavHost(
         navController = navController,
         startDestination = startDestination,
         modifier = modifier.fillMaxSize()
     ) {
+        // The user selects an existing profile or chooses to create a new one.
         composable(Screen.PROFILE_SELECTION) {
             ProfileSelectionScreen(
                 viewModel = profileViewModel,
                 onProfileSelected = {
+                    // Once a profile is selected, move to campaigns and remove
+                    // profile selection from the back stack.
                     navController.navigate(Screen.CAMPAIGNS) {
                         popUpTo(Screen.PROFILE_SELECTION) {
                             inclusive = true
@@ -83,10 +93,13 @@ fun AppNavigation(
             )
         }
 
+        // Profile creation can be opened from profile selection or profile management.
         composable(Screen.PROFILE_CREATION) {
             ProfileCreationScreen(
                 viewModel = profileViewModel,
                 onProfileCreated = {
+                    // If profile creation was opened from management, return there.
+                    // Otherwise, continue to the campaigns screen after creating a profile.
                     if (
                         navController.previousBackStackEntry
                             ?.destination?.route == Screen.PROFILE_MANAGEMENT
@@ -106,6 +119,8 @@ fun AppNavigation(
             )
         }
 
+        // Profile IDs are passed through the navigation route so the edit screen
+        // knows which profile should be loaded.
         composable(
             route = Screen.PROFILE_EDIT,
             arguments = listOf(
@@ -117,6 +132,7 @@ fun AppNavigation(
             val profileId =
                 backStackEntry.arguments?.getString("profileId")
 
+            // Check that the required ID was supplied before opening the screen.
             if (profileId != null) {
                 ProfileEditScreen(
                     viewModel = profileViewModel,
@@ -137,8 +153,12 @@ fun AppNavigation(
             ProfileManagementScreen(
                 viewModel = profileViewModel,
                 onSwitchProfile = { profileId ->
+                    // Update the active profile in the ViewModel before
+                    // navigating to campaigns for the newly selected profile.
                     profileViewModel.selectProfile(profileId)
 
+                    // Remove profile management from the back stack so Back
+                    // does not return to the previous profile management screen.
                     navController.navigate(Screen.CAMPAIGNS) {
                         popUpTo(Screen.PROFILE_MANAGEMENT) {
                             inclusive = true
@@ -159,6 +179,8 @@ fun AppNavigation(
             )
         }
 
+        // Main campaigns screen. It acts as a starting point for the
+        // campaign, character, profile and application settings features.
         composable(Screen.CAMPAIGNS) {
             CampaignsScreen(
                 campaignViewModel = campaignViewModel,
@@ -218,6 +240,8 @@ fun AppNavigation(
             )
         }
 
+        // Campaign IDs are passed as route arguments so the details screen
+        // can load the correct campaign from the ViewModel.
         composable(
             route = Screen.CAMPAIGN_DETAILS,
             arguments = listOf(
@@ -366,6 +390,8 @@ fun AppNavigation(
             )
         }
 
+        // Character IDs are passed between destinations to identify
+        // which character should be displayed or edited.
         composable(
             route = Screen.CHARACTER_DETAILS,
             arguments = listOf(
@@ -425,6 +451,9 @@ fun AppNavigation(
             }
         }
 
+        // The campaign ID determines which campaign's sessions are displayed.
+        // The campaign's membership role is also used to determine whether
+        // the current user is a Dungeon Master.
         composable(
             route = Screen.SESSIONS,
             arguments = listOf(
@@ -436,12 +465,18 @@ fun AppNavigation(
             val campaignId =
                 backStackEntry.arguments?.getString("campaignId")
 
+            // Observe the campaign ViewModel's state so Compose can update
+            // this screen when campaign or membership information changes.
             val campaignState by campaignViewModel.uiState.collectAsState()
 
+            // Find the selected campaign and retrieve the active profile's
+            // membership information for that campaign.
             val campaignMembership = campaignState.campaigns.firstOrNull {
                 it.campaign.id == campaignId
             }?.membership
 
+            // The role is passed to the sessions screen so it can provide
+            // the appropriate functionality for a DM or regular player.
             val isDungeonMaster =
                 campaignMembership?.role == CampaignRole.DM
 
@@ -496,6 +531,8 @@ fun AppNavigation(
             }
         }
 
+        // Session IDs are passed through the route so the details screen
+        // can load the correct session.
         composable(
             route = Screen.SESSION_DETAILS,
             arguments = listOf(
@@ -530,16 +567,21 @@ fun AppNavigation(
             }
         }
 
+        // The dice roller uses its shared ViewModel so its state and
+        // roll history can be retained as the user navigates through the app.
         composable(Screen.DICE_ROLLER) {
             DiceRollScreen(
                 viewModel = diceRollViewModel
             )
         }
 
+        // This destination is currently a placeholder for a future feature.
         composable(Screen.CAMPAIGN_GALLERY) {
             PlaceholderScreen("Campaign Gallery")
         }
 
+        // The active session receives the session ID and shared ViewModels
+        // needed to manage session activities, encounters and dice rolls.
         composable(
             route = Screen.ACTIVE_SESSION,
             arguments = listOf(
@@ -568,6 +610,12 @@ fun AppNavigation(
     }
 }
 
+/**
+ * Displays a simple message in the centre of the screen.
+ *
+ * Used as a fallback when a required navigation argument is missing,
+ * or for destinations that have not yet been fully implemented.
+ */
 @Composable
 private fun PlaceholderScreen(title: String) {
     Box(

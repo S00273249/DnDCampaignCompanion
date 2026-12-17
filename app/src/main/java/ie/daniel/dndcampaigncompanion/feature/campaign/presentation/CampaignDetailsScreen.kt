@@ -42,6 +42,18 @@ import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
+/**
+ * Displays the details of a selected campaign.
+ *
+ * The screen loads the campaign and its members through the ViewModel.
+ * It displays campaign information, member profiles and assigned characters.
+ *
+ * Available actions depend on the current profile's membership role
+ * and whether the campaign is still active.
+ *
+ * Navigation is handled through callbacks so this screen does not need
+ * to know how the app's navigation routes are defined.
+ */
 @Composable
 fun CampaignDetailsScreen(
     campaignViewModel: CampaignViewModel,
@@ -52,45 +64,65 @@ fun CampaignDetailsScreen(
     onManageCharacter: (String) -> Unit,
     onOpenSessions: (String) -> Unit
 ) {
+    // Observe the campaign details and campaign list states from the ViewModel.
+    // Compose recomposes the screen when either state changes.
     val detailsState by campaignViewModel.detailsUiState.collectAsState()
     val campaignListState by campaignViewModel.uiState.collectAsState()
 
+    // Load the selected campaign's details when the campaign ID changes.
+    // LaunchedEffect runs this operation when entering the screen and
+    // again if a different campaign ID is supplied.
     LaunchedEffect(campaignId) {
         campaignViewModel.loadCampaignDetails(campaignId)
     }
 
+    // The campaign is null until its details have been loaded successfully.
     val campaign = detailsState.campaign
+
+    // The active profile identifies which campaign membership belongs
+    // to the current user of the shared device.
     val activeProfileId = campaignListState.activeProfileId
 
+    // Find the current profile's membership in this campaign.
+    // The membership contains the user's campaign role.
     val currentMembership = detailsState.members.firstOrNull {
         it.membership.userId == activeProfileId
     }
 
+    // Only a DM in an active campaign can edit the campaign
+    // or manage its members.
     val canEditCampaign =
         campaign != null &&
                 campaign.status == CampaignStatus.ACTIVE &&
                 currentMembership?.membership?.role == CampaignRole.DM
 
+    // Only a player in an active campaign can manage their character
+    // through this screen.
     val canManageCharacter =
         campaign != null &&
                 campaign.status == CampaignStatus.ACTIVE &&
                 currentMembership?.membership?.role == CampaignRole.PLAYER
 
+    // Body text needs to contrast with both the light parchment and dark leather backgrounds.
     val isLightTheme = MaterialTheme.colorScheme.background.luminance() > 0.5f
 
-    // Body text needs to contrast with both the light parchment and dark leather backgrounds.
+    // Use colours that remain readable against the application's
+    // custom light and dark background artwork.
     val bodyTextColor = if (isLightTheme) {
         Color(0xFF3E3028)
     } else {
         Color(0xFFF1E6D0)
     }
 
+    // Select the background image to match the active theme.
     val backgroundImage = if (isLightTheme) {
         R.drawable.arcane_handmade_paper_background
     } else {
         R.drawable.ember_leather_background
     }
 
+    // Box allows the background image and screen content
+    // to occupy the same space, with the content drawn above it.
     Box(
         modifier = Modifier.fillMaxSize()
     ) {
@@ -100,6 +132,8 @@ fun CampaignDetailsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
+                    // Reduce the background opacity so foreground content
+                    // remains easier to read.
                     alpha = 0.85f
                 },
             contentScale = ContentScale.Crop
@@ -111,6 +145,7 @@ fun CampaignDetailsScreen(
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            // Return to the campaign list through the navigation callback.
             Button(
                 onClick = onBack,
                 colors = ButtonDefaults.buttonColors(
@@ -121,8 +156,12 @@ fun CampaignDetailsScreen(
                 Text("Back to Campaigns")
             }
 
+            // Display the appropriate content depending on the current
+            // state of the campaign details request.
             when {
                 detailsState.isLoading -> {
+                    // Show a loading indicator while the ViewModel
+                    // retrieves the campaign information.
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -140,6 +179,8 @@ fun CampaignDetailsScreen(
                 }
 
                 detailsState.errorMessage != null -> {
+                    // If loading fails, display the error message
+                    // instead of attempting to display campaign details.
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -157,6 +198,8 @@ fun CampaignDetailsScreen(
                 }
 
                 campaign != null -> {
+                    // Format the campaign's stored starting date
+                    // into a readable date for display.
                     val dateFormatter = DateTimeFormatter.ofPattern(
                         "dd MMMM yyyy"
                     )
@@ -167,14 +210,20 @@ fun CampaignDetailsScreen(
                         .toLocalDate()
                         .format(dateFormatter)
 
+                    // Count only player memberships.
+                    // The DM is not included in the player limit.
                     val activePlayerCount = detailsState.members.count {
                         it.membership.role == CampaignRole.PLAYER
                     }
 
+                    // LazyColumn displays the campaign information in a
+                    // vertically scrolling list, creating items as needed.
                     LazyColumn(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
+                        // First item contains the campaign heading,
+                        // description and available campaign actions.
                         item {
                             Column(
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -191,6 +240,7 @@ fun CampaignDetailsScreen(
                                     color = themedAccentColor()
                                 )
 
+                                // Only display the description if one exists.
                                 campaign.description?.let {
                                     Text(
                                         text = it,
@@ -199,6 +249,7 @@ fun CampaignDetailsScreen(
                                     )
                                 }
 
+                                // Every campaign member can access its sessions.
                                 Button(
                                     onClick = {
                                         onOpenSessions(campaign.id)
@@ -212,6 +263,8 @@ fun CampaignDetailsScreen(
                                     Text("Sessions")
                                 }
 
+                                // Show campaign management actions only to
+                                // the DM of an active campaign.
                                 if (canEditCampaign) {
                                     Button(
                                         onClick = {
@@ -240,6 +293,8 @@ fun CampaignDetailsScreen(
                                     }
                                 }
 
+                                // Show the character management action only
+                                // to a player in an active campaign.
                                 if (canManageCharacter) {
                                     Button(
                                         onClick = {
@@ -257,6 +312,8 @@ fun CampaignDetailsScreen(
                             }
                         }
 
+                        // Second item displays the campaign's main information
+                        // inside a themed card.
                         item {
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
@@ -278,6 +335,8 @@ fun CampaignDetailsScreen(
                                         color = themedAccentColor()
                                     )
 
+                                    // Display optional values with a fallback
+                                    // when the campaign has no value stored.
                                     DetailRow(
                                         label = "Setting",
                                         value = campaign.setting ?: "Not specified",
@@ -305,6 +364,8 @@ fun CampaignDetailsScreen(
                             }
                         }
 
+                        // Third item displays the campaign's DM and players,
+                        // along with any characters assigned to them.
                         item {
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
@@ -326,6 +387,8 @@ fun CampaignDetailsScreen(
                                         color = themedAccentColor()
                                     )
 
+                                    // Display the number of players against
+                                    // the campaign's configured player limit.
                                     Text(
                                         text = "$activePlayerCount / ${campaign.maxPlayers} players",
                                         style = MaterialTheme.typography.bodyMedium,
@@ -336,6 +399,8 @@ fun CampaignDetailsScreen(
                                         color = themedCardOutlineColor()
                                     )
 
+                                    // Filter the membership list to display
+                                    // the Dungeon Master separately from players.
                                     detailsState.members
                                         .filter {
                                             it.membership.role == CampaignRole.DM
@@ -350,6 +415,8 @@ fun CampaignDetailsScreen(
                                                     color = themedAccentColor()
                                                 )
 
+                                                // Profile information may be missing,
+                                                // so provide a fallback name.
                                                 Text(
                                                     text = member.profile?.username
                                                         ?: "Unknown profile",
@@ -359,6 +426,8 @@ fun CampaignDetailsScreen(
                                             }
                                         }
 
+                                    // Display each player and their assigned character.
+                                    // forEachIndexed gives each player a display number.
                                     detailsState.members
                                         .filter {
                                             it.membership.role == CampaignRole.PLAYER
@@ -380,6 +449,8 @@ fun CampaignDetailsScreen(
                                                     color = bodyTextColor
                                                 )
 
+                                                // A player may not have a character assigned yet.
+                                                // Display character information only when one exists.
                                                 val character = member.character
 
                                                 if (character != null) {
@@ -389,12 +460,16 @@ fun CampaignDetailsScreen(
                                                         color = themedAccentColor()
                                                     )
 
+                                                    // Combine the available character details
+                                                    // into one line, skipping any missing values.
                                                     val characterDescription = listOfNotNull(
                                                         character.species,
                                                         character.characterClass,
                                                         character.subclass
                                                     ).joinToString(" • ")
 
+                                                    // Avoid displaying an empty description
+                                                    // if all character details are missing.
                                                     if (characterDescription.isNotBlank()) {
                                                         Text(
                                                             text = characterDescription,
@@ -403,6 +478,8 @@ fun CampaignDetailsScreen(
                                                         )
                                                     }
                                                 } else {
+                                                    // Let the user know that the player
+                                                    // currently has no assigned character.
                                                     Text(
                                                         text = "No character assigned",
                                                         style = MaterialTheme.typography.bodySmall,
@@ -421,6 +498,15 @@ fun CampaignDetailsScreen(
     }
 }
 
+/**
+ * Displays a label and its value in a horizontal row.
+ *
+ * Used to keep campaign information consistently formatted
+ * without repeating the same layout code for every field.
+ *
+ * The label uses the theme accent colour, while the value
+ * uses the supplied body text colour for readability.
+ */
 @Composable
 private fun DetailRow(
     label: String,

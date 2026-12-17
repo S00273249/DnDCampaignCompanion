@@ -14,7 +14,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Divider
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -39,6 +39,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import ie.daniel.dndcampaigncompanion.R
 import ie.daniel.dndcampaigncompanion.ui.theme.themedAccentColor
+import androidx.compose.foundation.layout.fillMaxSize
 import ie.daniel.dndcampaigncompanion.ui.theme.themedCardOutlineColor
 import ie.daniel.dndcampaigncompanion.ui.theme.themedPrimaryActionColor
 import ie.daniel.dndcampaigncompanion.ui.theme.themedPrimaryActionContentColor
@@ -52,6 +53,8 @@ fun CharacterDetailsScreen(
     onCharacterDeleted: () -> Unit,
     onBack: () -> Unit
 ) {
+    // Select the background artwork based on the current theme.
+    // Luminance distinguishes the light parchment theme from the dark leather theme.
     val isLightTheme = MaterialTheme.colorScheme.background.luminance() > 0.5f
 
     val backgroundImage = if (isLightTheme) {
@@ -60,17 +63,24 @@ fun CharacterDetailsScreen(
         R.drawable.ember_leather_background
     }
 
+    // Collect the ViewModel's StateFlows as Compose state.
+    // The screen automatically updates when character details or operation status changes.
     val detailState by viewModel.detailUiState.collectAsState()
     val operationState by viewModel.operationUiState.collectAsState()
 
+    // Controls whether the delete confirmation dialog is displayed.
+    // This is temporary UI state and does not need to be saved with the character.
     var showDeleteConfirmation by remember {
         mutableStateOf(false)
     }
 
+    // Load the character whenever the supplied ID changes.
+    // LaunchedEffect prevents the loading request from running on every recomposition.
     LaunchedEffect(characterId) {
         viewModel.loadCharacter(characterId)
     }
 
+    // Show a confirmation dialog before permanently removing the character.
     if (showDeleteConfirmation) {
         AlertDialog(
             onDismissRequest = {
@@ -83,6 +93,7 @@ fun CharacterDetailsScreen(
                 )
             },
             text = {
+                // Explain that the character is removed but campaign history remains.
                 Text(
                     "This character will be removed from your character list. " +
                             "Existing campaign history will be retained."
@@ -91,6 +102,8 @@ fun CharacterDetailsScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
+                        // Delegate deletion to the ViewModel.
+                        // Navigate away only after deletion succeeds.
                         viewModel.deleteCharacter(
                             characterId = characterId,
                             onSuccess = {
@@ -99,6 +112,7 @@ fun CharacterDetailsScreen(
                             }
                         )
                     },
+                    // Prevent another deletion request while processing.
                     enabled = !operationState.isProcessing
                 ) {
                     Text(
@@ -108,6 +122,7 @@ fun CharacterDetailsScreen(
                 }
             },
             dismissButton = {
+                // Close the dialog without deleting the character.
                 TextButton(
                     onClick = {
                         showDeleteConfirmation = false
@@ -133,6 +148,7 @@ fun CharacterDetailsScreen(
             contentScale = ContentScale.Crop
         )
 
+        // Transparent Scaffold allows the background artwork to remain visible.
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,
@@ -158,7 +174,9 @@ fun CharacterDetailsScreen(
                 )
             }
         ) { innerPadding ->
+            // Display the appropriate content based on the character loading state.
             when {
+                // Show a loading indicator while the ViewModel retrieves the character.
                 detailState.isLoading -> {
                     Column(
                         modifier = Modifier
@@ -173,6 +191,8 @@ fun CharacterDetailsScreen(
                     }
                 }
 
+                // Display an error if the character could not be loaded.
+                // The user can return to the previous screen.
                 detailState.errorMessage != null -> {
                     Column(
                         modifier = Modifier
@@ -201,9 +221,13 @@ fun CharacterDetailsScreen(
                     }
                 }
 
+                // Display the character details once the ViewModel has loaded them.
                 detailState.character != null -> {
+                    // The null check above ensures a character is available here.
                     val character = detailState.character!!
 
+                    // The details page scrolls vertically to support smaller screens
+                    // and characters with longer descriptions or backstories.
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
@@ -212,17 +236,21 @@ fun CharacterDetailsScreen(
                             .padding(20.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
+                        // Display the character name as the main heading.
                         Text(
                             text = character.name,
                             style = MaterialTheme.typography.headlineMedium,
                             color = themedAccentColor()
                         )
 
+                        // Combine species and class into a short summary.
+                        // Missing values are excluded from the summary.
                         val characterSummary = listOfNotNull(
                             character.species,
                             character.characterClass
                         ).joinToString(" • ")
 
+                        // Only display the summary when at least one value exists.
                         if (characterSummary.isNotBlank()) {
                             Text(
                                 text = characterSummary,
@@ -231,7 +259,7 @@ fun CharacterDetailsScreen(
                             )
                         }
 
-                        Divider(
+                        HorizontalDivider(
                             color = themedCardOutlineColor()
                         )
 
@@ -241,14 +269,16 @@ fun CharacterDetailsScreen(
                             color = themedAccentColor()
                         )
 
+                        // CharacterDetailItem hides fields that are blank or null.
                         CharacterDetailItem("Species", character.species)
                         CharacterDetailItem("Class", character.characterClass)
                         CharacterDetailItem("Subclass", character.subclass)
                         CharacterDetailItem("Background", character.background)
                         CharacterDetailItem("Alignment", character.alignment)
 
+                        // Only show the description section when content exists.
                         if (!character.description.isNullOrBlank()) {
-                            Divider(
+                            HorizontalDivider(
                                 color = themedCardOutlineColor()
                             )
 
@@ -265,8 +295,10 @@ fun CharacterDetailsScreen(
                             )
                         }
 
+                        // Backstory is optional and receives its own section
+                        // when the character has one.
                         if (!character.backstory.isNullOrBlank()) {
-                            Divider(
+                            HorizontalDivider(
                                 color = themedCardOutlineColor()
                             )
 
@@ -283,7 +315,7 @@ fun CharacterDetailsScreen(
                             )
                         }
 
-                        Divider(
+                        HorizontalDivider(
                             color = themedCardOutlineColor()
                         )
 
@@ -293,6 +325,7 @@ fun CharacterDetailsScreen(
                             color = themedAccentColor()
                         )
 
+                        // Each ability score uses the same reusable row component.
                         AbilityScoreRow(
                             label = "Strength",
                             score = character.strength
@@ -323,10 +356,11 @@ fun CharacterDetailsScreen(
                             score = character.charisma
                         )
 
-                        Divider(
+                        HorizontalDivider(
                             color = themedCardOutlineColor()
                         )
 
+                        // Display errors from character operations such as editing or deletion.
                         operationState.errorMessage?.let {
                             Text(
                                 text = it,
@@ -334,6 +368,7 @@ fun CharacterDetailsScreen(
                             )
                         }
 
+                        // Pass the character ID to the edit navigation callback.
                         Button(
                             onClick = {
                                 onEditCharacter(character.id)
@@ -348,6 +383,7 @@ fun CharacterDetailsScreen(
                             Text("Edit Character")
                         }
 
+                        // Open the confirmation dialog rather than deleting immediately.
                         OutlinedButton(
                             onClick = {
                                 showDeleteConfirmation = true
@@ -361,6 +397,7 @@ fun CharacterDetailsScreen(
                             )
                         }
 
+                        // Show progress while a character operation is running.
                         if (operationState.isProcessing) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -378,6 +415,12 @@ fun CharacterDetailsScreen(
     }
 }
 
+/**
+ * Displays an optional character detail using a label and its value.
+ *
+ * Blank or null values are hidden so the details screen does not
+ * display empty fields for information the user has not entered.
+ */
 @Composable
 private fun CharacterDetailItem(
     label: String,
@@ -402,6 +445,11 @@ private fun CharacterDetailItem(
     }
 }
 
+/**
+ * Displays an ability score with its name and value.
+ *
+ * Ability scores are optional, so null values are displayed as "Not set".
+ */
 @Composable
 private fun AbilityScoreRow(
     label: String,

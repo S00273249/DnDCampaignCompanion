@@ -52,14 +52,20 @@ fun SessionsScreen(
     onSessionSelected: (String) -> Unit,
     onCreateSession: () -> Unit
 ) {
+    // Collect the ViewModel's StateFlow as Compose state.
+    // Changes to the session list, loading state or error message
+    // automatically trigger recomposition of the screen.
     val sessionsState by sessionViewModel.sessionsUiState.collectAsState()
 
-    // Loads the sessions belonging to the selected campaign.
+    // Load the sessions belonging to the selected campaign.
+    // LaunchedEffect runs when the screen enters composition and
+    // reloads the sessions if the campaignId changes.
     LaunchedEffect(campaignId) {
         sessionViewModel.loadCampaignSessions(campaignId)
     }
 
-    // Groups sessions according to their current status.
+    // Separate the session list into groups based on each session's status.
+    // These filtered lists are used to display the different sections.
     val inProgressSessions = sessionsState.sessions.filter {
         it.status == SessionStatus.IN_PROGRESS
     }
@@ -76,8 +82,11 @@ fun SessionsScreen(
         it.status == SessionStatus.CANCELLED
     }
 
+    // Determine which decorative background texture suits the active theme.
     val isLightTheme = MaterialTheme.colorScheme.background.luminance() > 0.5f
 
+    // Scaffold provides the screen's layout structure and content padding.
+    // A transparent container allows the background image to remain visible.
     Scaffold(
         containerColor = Color.Transparent
     ) { innerPadding ->
@@ -130,6 +139,7 @@ fun SessionsScreen(
                 }
 
                 // Only the Dungeon Master can create sessions.
+                // The callback allows the parent navigation to open the creation screen.
                 if (isDungeonMaster) {
                     item {
                         Button(
@@ -145,6 +155,8 @@ fun SessionsScreen(
                     }
                 }
 
+                // Display the appropriate content based on the ViewModel state.
+                // Loading, error and empty states are handled before the session groups.
                 when {
                     sessionsState.isLoading -> {
                         // Displays a loading indicator while sessions are retrieved.
@@ -209,13 +221,17 @@ fun SessionsScreen(
                     }
 
                     else -> {
-                        // Displays sessions grouped by status.
+                        // Display sessions grouped by status.
                         // Each group and session card is part of the same scrollable page.
+
+                        // Active sessions appear first because they are currently underway.
                         if (inProgressSessions.isNotEmpty()) {
                             item {
                                 SessionSectionHeader("In Progress")
                             }
 
+                            // Use the session ID as a stable key so Compose can
+                            // track each item when the list changes.
                             items(
                                 items = inProgressSessions,
                                 key = { session -> session.id }
@@ -225,12 +241,15 @@ fun SessionsScreen(
                                     sessionDescription = session.description,
                                     sessionStatus = "In Progress",
                                     onClick = {
+                                        // Pass the selected session ID to the parent
+                                        // so it can navigate to the details screen.
                                         onSessionSelected(session.id)
                                     }
                                 )
                             }
                         }
 
+                        // Planned sessions are displayed under Upcoming.
                         if (upcomingSessions.isNotEmpty()) {
                             item {
                                 SessionSectionHeader("Upcoming")
@@ -251,6 +270,7 @@ fun SessionsScreen(
                             }
                         }
 
+                        // Completed sessions remain available for viewing.
                         if (completedSessions.isNotEmpty()) {
                             item {
                                 SessionSectionHeader("Completed")
@@ -271,6 +291,7 @@ fun SessionsScreen(
                             }
                         }
 
+                        // Cancelled sessions are also retained in their own section.
                         if (cancelledSessions.isNotEmpty()) {
                             item {
                                 SessionSectionHeader("Cancelled")
@@ -299,6 +320,9 @@ fun SessionsScreen(
 
 /**
  * Displays a heading separating sessions into their different categories.
+ *
+ * The reusable composable keeps section heading typography and
+ * divider styling consistent throughout the screen.
  */
 @Composable
 private fun SessionSectionHeader(
@@ -313,6 +337,7 @@ private fun SessionSectionHeader(
             color = themedAccentColor()
         )
 
+        // Visually separates the heading from the session cards below it.
         HorizontalDivider(
             color = themedCardOutlineColor()
         )
@@ -321,6 +346,9 @@ private fun SessionSectionHeader(
 
 /**
  * Displays an individual session and allows the user to open its details.
+ *
+ * Receives the session information and click callback from the parent
+ * rather than loading session data itself.
  */
 @Composable
 private fun SessionCard(
@@ -329,6 +357,7 @@ private fun SessionCard(
     sessionStatus: String,
     onClick: () -> Unit
 ) {
+    // The card provides a consistent themed container and outline.
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -343,6 +372,7 @@ private fun SessionCard(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            // Display the session's title and current status.
             Text(
                 text = sessionTitle,
                 style = MaterialTheme.typography.titleMedium,
@@ -355,6 +385,8 @@ private fun SessionCard(
                 color = themedAccentColor()
             )
 
+            // Session descriptions are optional, so only display
+            // this section when a description has been provided.
             sessionDescription?.let {
                 Text(
                     text = it,
@@ -362,6 +394,7 @@ private fun SessionCard(
                 )
             }
 
+            // Pass the click event to the parent, which handles navigation.
             Button(
                 onClick = onClick,
                 modifier = Modifier.fillMaxWidth(),

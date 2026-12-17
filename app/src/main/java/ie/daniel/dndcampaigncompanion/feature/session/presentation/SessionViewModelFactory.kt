@@ -12,8 +12,12 @@ import ie.daniel.dndcampaigncompanion.data.repository.SessionRepository
  *
  * Used when the ViewModel cannot be created using the default constructor
  * because it requires repositories and other dependencies.
+ *
+ * ViewModelProvider uses this factory to create the ViewModel when requested.
  */
 class SessionViewModelFactory(
+    // Dependencies are supplied by the part of the application
+    // responsible for creating the factory.
     private val sessionRepository: SessionRepository,
     private val activeProfileDataStore: ActiveProfileDataStore,
     private val campaignPhotoRepository: CampaignPhotoRepository,

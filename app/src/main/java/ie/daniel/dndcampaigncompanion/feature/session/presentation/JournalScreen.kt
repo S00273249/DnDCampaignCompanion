@@ -67,33 +67,45 @@ fun JournalScreen(
     screenTitle: String = "Session Journal",
     screenDescription: String = "Your private campaign notes"
 ) {
+    // Collects the ViewModel's StateFlow and makes its latest value
+    // available to Compose. Changes to uiState trigger recomposition.
     val uiState by viewModel.uiState.collectAsState()
 
+    // Holds the note currently selected for editing.
+    // Null means the editor is being used to create a new note.
     var selectedNote by remember {
         mutableStateOf<SessionNoteEntity?>(null)
     }
 
+    // Controls whether the note editor dialog is visible.
+    // rememberSaveable preserves this simple UI state across configuration changes.
     var showEditor by rememberSaveable {
         mutableStateOf(false)
     }
 
+    // Controls the visibility of the delete confirmation dialog.
     var showDeleteConfirmation by remember {
         mutableStateOf(false)
     }
 
+    // Stores the note selected for deletion until the user confirms or cancels.
     var noteToDelete by remember {
         mutableStateOf<SessionNoteEntity?>(null)
     }
 
+    // Holds the text currently being entered into the editor.
+    // This is temporary form state; the database is updated through the ViewModel.
     var noteContent by rememberSaveable {
         mutableStateOf("")
     }
 
+    // Controls whether the editor displays its empty-content validation message.
     var showEmptyContentError by remember {
         mutableStateOf(false)
     }
 
     // Selects the appropriate background texture for the active theme.
+    // Luminance helps determine whether the current background is light or dark.
     val isLightTheme = MaterialTheme.colorScheme.background.luminance() > 0.5f
 
     val backgroundImage = if (isLightTheme) {
@@ -102,13 +114,17 @@ fun JournalScreen(
         R.drawable.ember_leather_background
     }
 
+    // Uses the shared theme helpers to style the primary New Note button.
     val newNoteButtonColors = ButtonDefaults.buttonColors(
         containerColor = themedPrimaryActionColor(),
         contentColor = themedPrimaryActionContentColor()
     )
 
+    // Displays the editor as a dialog when creating or modifying a note.
     if (showEditor) {
         AlertDialog(
+            // Prevents the dialog from being dismissed while a save is in progress.
+            // When dismissed, the temporary editing state is cleared.
             onDismissRequest = {
                 if (!uiState.isSaving) {
                     showEditor = false
@@ -117,6 +133,7 @@ fun JournalScreen(
                 }
             },
             title = {
+                // The dialog title changes depending on whether a note is selected.
                 Text(
                     text = if (selectedNote == null) {
                         "New Note"
@@ -130,10 +147,14 @@ fun JournalScreen(
                 Column(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    // Text field used for both creating and editing note content.
                     OutlinedTextField(
                         value = noteContent,
                         onValueChange = {
+                            // Updates the local form state as the user types.
                             noteContent = it
+
+                            // Removes the validation error as the user makes changes.
                             showEmptyContentError = false
                         },
                         modifier = Modifier
@@ -143,6 +164,7 @@ fun JournalScreen(
                             Text("Write your session notes...")
                         },
                         supportingText = {
+                            // Shows either a validation message or a privacy reminder.
                             if (showEmptyContentError) {
                                 Text("Note content cannot be empty.")
                             } else {
@@ -153,6 +175,7 @@ fun JournalScreen(
                         shape = RoundedCornerShape(16.dp)
                     )
 
+                    // Displays any error returned by the ViewModel during a save operation.
                     if (uiState.errorMessage != null) {
                         Text(
                             text = uiState.errorMessage.orEmpty(),
@@ -164,22 +187,30 @@ fun JournalScreen(
             },
             confirmButton = {
                 TextButton(
+                    // Prevents multiple save requests while the ViewModel is saving.
                     enabled = !uiState.isSaving,
                     onClick = {
+                        // Rejects blank content before sending it to the ViewModel.
                         if (noteContent.isBlank()) {
                             showEmptyContentError = true
                         } else {
+                            // Stores the current selection so the correct operation is chosen.
                             val currentNote = selectedNote
 
                             if (currentNote == null) {
+                                // No note is selected, so create a new database record.
                                 viewModel.createNote(
                                     content = noteContent,
                                     onSuccess = {
+                                        // Close the editor and clear its content
+                                        // after the ViewModel reports a successful save.
                                         showEditor = false
                                         noteContent = ""
                                     }
                                 )
                             } else {
+                                // A note is selected, so update its existing database record.
+                                // Its ID identifies which note should be changed.
                                 viewModel.updateNote(
                                     noteId = currentNote.id,
                                     content = noteContent,
@@ -192,10 +223,11 @@ fun JournalScreen(
                             }
                         }
                     },
-                    colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
+                    colors = ButtonDefaults.textButtonColors(
                         contentColor = themedTextButtonColor()
                     )
                 ) {
+                    // Shows a progress indicator while the save operation is running.
                     if (uiState.isSaving) {
                         CircularProgressIndicator()
                     } else {
@@ -205,14 +237,18 @@ fun JournalScreen(
             },
             dismissButton = {
                 TextButton(
+                    // Prevents cancellation while the save operation is running.
                     enabled = !uiState.isSaving,
                     onClick = {
+                        // Discards the current editing state without saving.
                         showEditor = false
                         selectedNote = null
                         noteContent = ""
+
+                        // Clears any previous ViewModel error message.
                         viewModel.clearError()
                     },
-                    colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
+                    colors = ButtonDefaults.textButtonColors(
                         contentColor = themedTextButtonColor()
                     )
                 ) {
@@ -223,9 +259,12 @@ fun JournalScreen(
         )
     }
 
+    // Displays a confirmation dialog when a note has been selected for deletion.
+    // The note is only deleted after the user confirms the action.
     if (showDeleteConfirmation && noteToDelete != null) {
         AlertDialog(
             onDismissRequest = {
+                // Dismisses the dialog and clears the pending deletion.
                 showDeleteConfirmation = false
                 noteToDelete = null
             },
@@ -241,14 +280,17 @@ fun JournalScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
+                        // Safe call ensures deletion is only requested
+                        // when a note has actually been selected.
                         noteToDelete?.let { note ->
                             viewModel.deleteNote(note.id)
                         }
 
+                        // Closes the dialog and clears the selected note.
                         showDeleteConfirmation = false
                         noteToDelete = null
                     },
-                    colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
+                    colors = ButtonDefaults.textButtonColors(
                         contentColor = themedTextButtonColor()
                     )
                 ) {
@@ -258,10 +300,11 @@ fun JournalScreen(
             dismissButton = {
                 TextButton(
                     onClick = {
+                        // Cancels deletion without changing the stored note.
                         showDeleteConfirmation = false
                         noteToDelete = null
                     },
-                    colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
+                    colors = ButtonDefaults.textButtonColors(
                         contentColor = themedTextButtonColor()
                     )
                 ) {
@@ -283,12 +326,15 @@ fun JournalScreen(
             contentScale = ContentScale.Crop
         )
 
+        // Main screen layout containing the heading, create button
+        // and the current notes list or appropriate empty/loading state.
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            // Displays the screen heading and New Note action side by side.
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -297,6 +343,8 @@ fun JournalScreen(
                 Column(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
+                    // Customisable title and description allow this screen
+                    // to be reused in different session journal contexts.
                     Text(
                         text = screenTitle,
                         style = MaterialTheme.typography.headlineSmall,
@@ -313,10 +361,14 @@ fun JournalScreen(
 
                 Button(
                     onClick = {
+                        // Resets the form so the new note starts with empty content.
                         selectedNote = null
                         noteContent = ""
                         showEmptyContentError = false
+
+                        // Clears an earlier operation error before opening the editor.
                         viewModel.clearError()
+
                         showEditor = true
                     },
                     colors = newNoteButtonColors
@@ -325,6 +377,8 @@ fun JournalScreen(
                 }
             }
 
+            // Displays errors outside the dialog when the editor is closed.
+            // Errors inside the editor are shown within the dialog instead.
             if (uiState.errorMessage != null && !showEditor) {
                 Text(
                     text = uiState.errorMessage.orEmpty(),
@@ -333,7 +387,9 @@ fun JournalScreen(
                 )
             }
 
+            // Chooses which content to display based on the ViewModel state.
             when {
+                // Shows a loading indicator while notes are being retrieved.
                 uiState.isLoading -> {
                     Column(
                         modifier = Modifier.fillMaxSize(),
@@ -349,6 +405,7 @@ fun JournalScreen(
                     }
                 }
 
+                // Displays an empty-state card when no notes exist.
                 uiState.notes.isEmpty() -> {
                     Card(
                         modifier = Modifier
@@ -392,8 +449,11 @@ fun JournalScreen(
 
                             Spacer(modifier = Modifier.height(16.dp))
 
+                            // Provides an alternative way to create a note
+                            // when the journal is currently empty.
                             OutlinedButton(
                                 onClick = {
+                                    // Resets the form before opening the editor.
                                     selectedNote = null
                                     noteContent = ""
                                     showEmptyContentError = false
@@ -406,6 +466,7 @@ fun JournalScreen(
                     }
                 }
 
+                // Displays the saved notes when the list is not empty.
                 else -> {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
@@ -413,18 +474,25 @@ fun JournalScreen(
                     ) {
                         items(
                             items = uiState.notes,
+                            // Uses the database ID as a stable key so Compose
+                            // can track each note consistently as the list changes.
                             key = { note -> note.id }
                         ) { note ->
                             JournalNoteCard(
                                 note = note,
                                 onClick = {
+                                    // Loads the selected note into the editor.
                                     selectedNote = note
                                     noteContent = note.content
                                     showEmptyContentError = false
+
+                                    // Clears any previous error before editing.
                                     viewModel.clearError()
+
                                     showEditor = true
                                 },
                                 onDelete = {
+                                    // Stores the note and opens the confirmation dialog.
                                     noteToDelete = note
                                     showDeleteConfirmation = true
                                 }
@@ -437,12 +505,23 @@ fun JournalScreen(
     }
 }
 
+/**
+ * Displays an individual journal note.
+ *
+ * Clicking the card opens it for editing, while the Delete button
+ * invokes a separate callback to request deletion.
+ *
+ * The callbacks are supplied by JournalScreen so this card
+ * does not need direct access to the ViewModel.
+ */
 @Composable
 private fun JournalNoteCard(
     note: SessionNoteEntity,
     onClick: () -> Unit,
     onDelete: () -> Unit
 ) {
+    // Formats the stored update timestamp for display.
+    // remember avoids recreating the formatter during recomposition.
     val dateFormatter = remember {
         SimpleDateFormat(
             "dd MMM yyyy, HH:mm",
@@ -450,6 +529,7 @@ private fun JournalNoteCard(
         )
     }
 
+    // The entire card is clickable to open the note for editing.
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -467,12 +547,15 @@ private fun JournalNoteCard(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            // Displays the full saved note content.
             Text(
                 text = note.content,
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurface
             )
 
+            // Places the last updated timestamp and Delete action
+            // along the bottom of the card.
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -484,9 +567,10 @@ private fun JournalNoteCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
+                // Invokes the parent callback to open the delete confirmation.
                 TextButton(
                     onClick = onDelete,
-                    colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
+                    colors = ButtonDefaults.textButtonColors(
                         contentColor = themedTextButtonColor()
                     )
                 ) {

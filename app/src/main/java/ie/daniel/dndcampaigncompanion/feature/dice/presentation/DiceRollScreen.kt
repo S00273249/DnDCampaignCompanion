@@ -43,83 +43,116 @@ fun DiceRollScreen(
     viewModel: DiceRollViewModel,
     onBack: (() -> Unit)? = null
 ) {
+    // Collect the ViewModel's StateFlow so the screen automatically updates
+    // whenever the dice configuration, roll stage or results change.
     val uiState by viewModel.uiState.collectAsState()
 
+    // Sensor availability is initially unknown until ShakeDetector reports whether
+    // the device has an accelerometer. Nullable Boolean represents unknown/available/unavailable.
     var hasAccelerometer by remember {
         mutableStateOf<Boolean?>(null)
     }
 
+    // Keep a stable callback for shake detection while this ViewModel remains the same.
+    // The detector calls this function when it recognises a shake gesture.
     val onShakeDetected = remember(viewModel) {
         {
             viewModel.onShakeDetected()
         }
     }
 
+    // Store the sensor availability reported by ShakeDetector in Compose state.
+    // The UI can then offer a manual roll button when the device has no accelerometer.
     val onAccelerometerAvailabilityChanged = remember {
         { available: Boolean ->
             hasAccelerometer = available
         }
     }
 
+    // Listen for shake gestures only while the user is waiting to roll.
+    // Disabling the detector during animation and results prevents unwanted extra rolls.
     ShakeDetector(
         enabled = uiState.stage == DiceRollStage.AWAITING_SHAKE,
         onShakeDetected = onShakeDetected,
         onAccelerometerAvailabilityChanged = onAccelerometerAvailabilityChanged
     )
 
+    // Animatable stores the animation's progress and exposes its current value to Compose.
+    // The animation controller updates this value while the dice are rolling.
     val animationProgress = remember {
         Animatable(1f)
     }
 
+    // Keep one animation controller for this screen composition rather than creating
+    // a new controller every time the UI recomposes.
     val animationController = remember {
         DiceAnimationController()
     }
 
+    // Start the dice animation when the ViewModel enters the ROLLING stage
+    // and has a pending result ready to animate.
+    // LaunchedEffect restarts when either key changes and cancels its previous coroutine.
     LaunchedEffect(uiState.stage, uiState.pendingResult) {
         if (
             uiState.stage == DiceRollStage.ROLLING &&
             uiState.pendingResult != null
         ) {
+            // Complete the roll in the ViewModel once the visual animation finishes.
+            // This separates the animation from the logic that finalises the dice result.
             animationController.play(animationProgress) {
                 viewModel.completeRollAnimation()
             }
         }
     }
 
+    // Create preview dice from the current selection.
+    // remember avoids rebuilding the preview list unless the quantities actually change.
     val previewInstances = remember(uiState.diceQuantities) {
         DiceInstanceFactory.createPreviewInstances(
             uiState.diceQuantities
         )
     }
 
+    // Create the dice instances used for the pending roll animation.
+    // No instances are created when there is no pending result.
     val rollingInstances = remember(uiState.pendingResult) {
         uiState.pendingResult?.let {
             DiceInstanceFactory.createInstances(it)
         } ?: emptyList()
     }
 
+    // Create the dice instances shown after the roll has completed.
+    // These are based on the final result rather than the pending animation state.
     val resultInstances = remember(uiState.latestResult) {
         uiState.latestResult?.let {
             DiceInstanceFactory.createInstances(it)
         } ?: emptyList()
     }
 
+    // Choose which dice should appear in the 3D scene based on the current stage.
+    // Preview dice are shown while waiting for a shake; rolling dice during animation.
     val sceneInstances = when (uiState.stage) {
         DiceRollStage.AWAITING_SHAKE -> previewInstances
         DiceRollStage.ROLLING -> rollingInstances
         else -> emptyList()
     }
 
+    // Detect the current theme using the background colour's luminance.
+    // Light mode uses an image background, while dark mode uses the custom rolling background.
     val isLightTheme =
         MaterialTheme.colorScheme.background.luminance() > 0.5f
 
+    // The Box allows the background, 3D scene, controls and navigation button
+    // to be layered in the same full-screen layout.
     Box(
         modifier = Modifier.fillMaxSize()
     ) {
+        // The rolling scene and shake controls are only visible during these two stages.
         if (
             uiState.stage == DiceRollStage.AWAITING_SHAKE ||
             uiState.stage == DiceRollStage.ROLLING
         ) {
+            // Select the appropriate background artwork for the active theme.
             if (isLightTheme) {
                 Image(
                     painter = painterResource(
@@ -135,6 +168,8 @@ fun DiceRollScreen(
                 )
             }
 
+            // Display the 3D dice scene.
+            // Animation progress changes during a roll; preview dice remain stationary.
             DiceRollingScene(
                 instances = sceneInstances,
                 animationProgress = if (
@@ -148,6 +183,8 @@ fun DiceRollScreen(
                 framingMode = DiceFramingMode.ROLLING
             )
 
+            // Position the rolling instructions and buttons near the bottom of the screen,
+            // over the dice scene.
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -159,6 +196,8 @@ fun DiceRollScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                // Change the heading depending on whether the dice are rolling,
+                // or waiting for the user to shake the device.
                 Text(
                     text = if (
                         uiState.stage == DiceRollStage.ROLLING
@@ -173,6 +212,7 @@ fun DiceRollScreen(
                     color = themedAccentColor()
                 )
 
+                // While waiting to roll, show the selected dice count and modifier.
                 if (uiState.stage == DiceRollStage.AWAITING_SHAKE) {
                     Text(
                         text = "${uiState.totalDice} dice  |  Modifier: ${
@@ -182,6 +222,8 @@ fun DiceRollScreen(
                         color = MaterialTheme.colorScheme.onSurface
                     )
 
+                    // If the device has no accelerometer, provide a button as an alternative
+                    // to the shake gesture so the user can still roll their dice.
                     if (hasAccelerometer == false) {
                         OutlinedButton(
                             onClick = onShakeDetected,
@@ -201,6 +243,7 @@ fun DiceRollScreen(
                         }
                     }
 
+                    // Return to the dice configuration screen without rolling.
                     OutlinedButton(
                         onClick = {
                             viewModel.returnToSelection()
@@ -218,6 +261,8 @@ fun DiceRollScreen(
                 }
             }
         } else if (uiState.stage == DiceRollStage.SELECTION) {
+            // Delegate the dice configuration UI to DiceSelectionContent.
+            // The screen receives the current values and callbacks that update the ViewModel.
             DiceSelectionContent(
                 modifier = Modifier.fillMaxSize(),
                 diceQuantities = uiState.diceQuantities,
@@ -241,19 +286,25 @@ fun DiceRollScreen(
                 }
             )
         } else if (uiState.stage == DiceRollStage.RESULTS) {
+            // Display the completed roll and its history.
+            // DiceResultsContent handles the result details and history presentation.
             DiceResultsContent(
                 latestResult = uiState.latestResult,
                 history = uiState.rollHistory,
                 onRollAgain = {
+                    // Return to configuration so the user can change the dice before rolling again.
                     viewModel.returnToSelection()
                 },
                 onClearHistory = {
                     viewModel.clearHistory()
                 },
+                // Supply the completed dice scene as a composable slot.
+                // This lets DiceResultsContent position the 3D dice independently of its layout.
                 diceShowcase = {
                     Box(
                         modifier = Modifier.fillMaxSize()
                     ) {
+                        // Reuse the rolling screen's theme-specific background behind the results dice.
                         if (isLightTheme) {
                             Image(
                                 painter = painterResource(
@@ -269,6 +320,8 @@ fun DiceRollScreen(
                             )
                         }
 
+                        // Show the final dice arrangement with completed animation progress.
+                        // RESULTS framing mode positions the dice for the result showcase.
                         DiceRollingScene(
                             instances = resultInstances,
                             animationProgress = 1f,
@@ -277,12 +330,14 @@ fun DiceRollScreen(
                         )
                     }
                 },
+                // Encounter mode displays encounter-specific history instead of personal roll history.
                 encounterHistory = uiState.encounterHistory,
                 isEncounterMode = uiState.encounterContext != null
             )
         }
 
         // Only encounter rolls display this button.
+        // The nullable callback allows the parent screen to control whether back navigation is available.
         if (uiState.encounterContext != null && onBack != null) {
             TextButton(
                 onClick = onBack,

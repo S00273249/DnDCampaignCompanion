@@ -45,6 +45,20 @@ import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
+/**
+ * Displays the form used to create a new campaign.
+ *
+ * The user enters the campaign details, chooses a starting date
+ * and sets the maximum number of players.
+ *
+ * The form keeps temporary input state locally, while the ViewModel
+ * handles campaign creation and reports its current status.
+ *
+ * onCampaignCreated is called after successful creation so the
+ * navigation layer can decide where to go next.
+ *
+ * onBack allows the user to leave the screen without creating a campaign.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CampaignCreationScreen(
@@ -52,6 +66,8 @@ fun CampaignCreationScreen(
     onCampaignCreated: () -> Unit,
     onBack: () -> Unit
 ) {
+    // remember keeps the form values while Compose recomposes this screen.
+    // These values are temporary form state and are not the saved campaign itself.
     var name by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
     var setting by remember { mutableStateOf("") }
@@ -61,20 +77,31 @@ fun CampaignCreationScreen(
     var showDatePicker by remember { mutableStateOf(false) }
     var validationError by remember { mutableStateOf<String?>(null) }
 
+    // Observe the ViewModel's creation state.
+    // Compose automatically recomposes the screen when this state changes.
+    // It is used to show progress, display errors and disable the form during creation.
     val creationState by campaignViewModel.creationUiState.collectAsState()
 
+    // Check the background brightness so the correct background artwork
+    // can be selected for the active light or dark theme.
     val isLightTheme = MaterialTheme.colorScheme.background.luminance() > 0.5f
 
+    // Light mode uses a parchment background, while dark mode uses leather.
     val backgroundImage = if (isLightTheme) {
         R.drawable.arcane_handmade_paper_background
     } else {
         R.drawable.ember_leather_background
     }
 
+    // remember avoids recreating the date formatter during every recomposition.
+    // The formatter converts the selected date into a readable format.
     val dateFormatter = remember {
         DateTimeFormatter.ofPattern("dd MMMM yyyy")
     }
 
+    // The date picker stores the selected date as milliseconds.
+    // Convert it into a readable date for display in the form.
+    // A value of 0 means the user has not selected a starting date yet.
     val formattedDate = if (startingDate > 0L) {
         Instant.ofEpochMilli(startingDate)
             .atZone(ZoneOffset.UTC)
@@ -84,20 +111,27 @@ fun CampaignCreationScreen(
         "Select starting date"
     }
 
+    // Box allows the background image and form content to occupy
+    // the same screen, with the form displayed above the image.
     Box(
         modifier = Modifier.fillMaxSize()
     ) {
+        // Background artwork changes according to the active theme.
         Image(
             painter = painterResource(id = backgroundImage),
             contentDescription = null,
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
+                    // Reduce the image opacity so the screen content
+                    // remains easier to read against the background.
                     alpha = 0.85f
                 },
             contentScale = ContentScale.Crop
         )
 
+        // The form is vertically scrollable so its contents remain
+        // accessible on smaller screens and in landscape orientation.
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -111,6 +145,9 @@ fun CampaignCreationScreen(
                 color = themedAccentColor()
             )
 
+            // Campaign name is required.
+            // Changing it clears the current validation error so the user
+            // can correct the problem without seeing a stale message.
             OutlinedTextField(
                 value = name,
                 onValueChange = {
@@ -156,6 +193,8 @@ fun CampaignCreationScreen(
                 color = themedAccentColor()
             )
 
+            // The date is displayed in a read-only field.
+            // The separate button below opens the date picker to change it.
             OutlinedTextField(
                 value = formattedDate,
                 onValueChange = {},
@@ -176,12 +215,15 @@ fun CampaignCreationScreen(
 
             Spacer(modifier = Modifier.height(4.dp))
 
+            // Display the current player limit above the slider.
             Text(
                 text = "Maximum players: $maxPlayers",
                 style = MaterialTheme.typography.titleMedium,
                 color = themedAccentColor()
             )
 
+            // The slider allows the player limit to be adjusted between 1 and 12.
+            // The selected float value is converted to an integer for storage.
             Slider(
                 value = maxPlayers.toFloat(),
                 onValueChange = {
@@ -192,6 +234,7 @@ fun CampaignCreationScreen(
                 enabled = !creationState.isCreating
             )
 
+            // Show the minimum and maximum values to make the slider easier to understand.
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
@@ -200,6 +243,7 @@ fun CampaignCreationScreen(
                 Text("12 players", color = MaterialTheme.colorScheme.onSurface)
             }
 
+            // Display validation errors produced by the form itself.
             validationError?.let {
                 Text(
                     text = it,
@@ -207,6 +251,7 @@ fun CampaignCreationScreen(
                 )
             }
 
+            // Display errors returned by the ViewModel during campaign creation.
             creationState.errorMessage?.let {
                 Text(
                     text = it,
@@ -216,8 +261,11 @@ fun CampaignCreationScreen(
 
             Button(
                 onClick = {
+                    // Remove leading and trailing spaces before validating
+                    // and sending the campaign name to the ViewModel.
                     val trimmedName = name.trim()
 
+                    // Check the required fields before attempting creation.
                     when {
                         trimmedName.isEmpty() -> {
                             validationError = "Please enter a campaign name."
@@ -230,6 +278,9 @@ fun CampaignCreationScreen(
                         else -> {
                             validationError = null
 
+                            // The ViewModel handles creating and saving the campaign.
+                            // The success callback is used to leave this screen
+                            // only after creation has completed successfully.
                             campaignViewModel.createCampaign(
                                 name = trimmedName,
                                 description = description,
@@ -245,12 +296,16 @@ fun CampaignCreationScreen(
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),
+                // Prevent another submission while a campaign is being created.
                 enabled = !creationState.isCreating,
+                // Use theme helper functions so the button colours
+                // automatically adapt to the current theme.
                 colors = ButtonDefaults.buttonColors(
                     containerColor = themedPrimaryActionColor(),
                     contentColor = themedPrimaryActionContentColor()
                 )
             ) {
+                // Change the button text to give feedback while creation is running.
                 Text(
                     if (creationState.isCreating) {
                         "Creating campaign..."
@@ -260,6 +315,7 @@ fun CampaignCreationScreen(
                 )
             }
 
+            // Return to the previous screen without creating a campaign.
             TextButton(
                 onClick = onBack,
                 modifier = Modifier.fillMaxWidth(),
@@ -273,7 +329,10 @@ fun CampaignCreationScreen(
         }
     }
 
+    // Only display the date picker when the user requests it.
     if (showDatePicker) {
+        // Restore the currently selected date when reopening the picker.
+        // If no date has been selected yet, the picker starts without one.
         val datePickerState = rememberDatePickerState(
             initialSelectedDateMillis = if (startingDate > 0L) {
                 startingDate
@@ -283,17 +342,20 @@ fun CampaignCreationScreen(
         )
 
         DatePickerDialog(
+            // Close the dialog if the user dismisses it without confirming.
             onDismissRequest = {
                 showDatePicker = false
             },
             confirmButton = {
                 TextButton(
                     onClick = {
+                        // Only update the form if a date was actually selected.
                         datePickerState.selectedDateMillis?.let {
                             startingDate = it
                             validationError = null
                         }
 
+                        // Close the picker after confirming the selection.
                         showDatePicker = false
                     }
                 ) {
@@ -306,6 +368,7 @@ fun CampaignCreationScreen(
             dismissButton = {
                 TextButton(
                     onClick = {
+                        // Close the picker without applying a new date.
                         showDatePicker = false
                     }
                 ) {
@@ -316,6 +379,7 @@ fun CampaignCreationScreen(
                 }
             }
         ) {
+            // Material 3 date picker displayed inside the dialog.
             DatePicker(
                 state = datePickerState,
                 showModeToggle = false

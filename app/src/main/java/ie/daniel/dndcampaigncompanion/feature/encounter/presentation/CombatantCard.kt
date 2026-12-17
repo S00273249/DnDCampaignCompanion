@@ -32,6 +32,16 @@ import ie.daniel.dndcampaigncompanion.ui.theme.themedCardOutlineColor
 import ie.daniel.dndcampaigncompanion.ui.theme.themedPrimaryActionColor
 import ie.daniel.dndcampaigncompanion.ui.theme.themedPrimaryActionContentColor
 
+/**
+ * Displays a combatant's information and provides controls for updating
+ * their initiative and current hit points during an encounter.
+ *
+ * The combatant entity supplies the saved data, while callbacks pass
+ * changes back to the parent screen or ViewModel for persistence.
+ *
+ * The current turn combatant is visually highlighted to help the
+ * Dungeon Master identify whose turn it is during combat.
+ */
 @Composable
 fun CombatantCard(
     combatant: EncounterCombatantEntity,
@@ -39,18 +49,28 @@ fun CombatantCard(
     onInitiativeChanged: (Int) -> Unit,
     onHitPointsChanged: (Int) -> Unit
 ) {
+    // Keep the initiative input as editable text.
+    // Reinitialise it when this combatant's ID or saved initiative changes.
+    // This allows the field to reflect updated data without resetting it
+    // during every normal Compose recomposition.
     var initiativeText by remember(combatant.id, combatant.initiative) {
         mutableStateOf(combatant.initiative.toString())
     }
 
+    // Keep the HP input separate from the saved entity value while editing.
+    // Reinitialise it if this combatant's ID or current HP changes.
     var hpText by remember(combatant.id, combatant.currentHp) {
         mutableStateOf(combatant.currentHp.toString())
     }
 
+    // rememberSaveable retains whether the HP editor is open across
+    // configuration changes, such as rotating the device.
     var showHpEditor by rememberSaveable(combatant.id) {
         mutableStateOf(false)
     }
 
+    // Card styling changes when this combatant is taking the current turn.
+    // The theme helpers provide consistent colours for normal cards.
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -73,6 +93,8 @@ fun CombatantCard(
             modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            // COMBATANT DETAILS
+            // Show the combatant's name and whether they are a player or enemy.
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -99,6 +121,7 @@ fun CombatantCard(
                     )
                 }
 
+                // Display a turn indicator when this combatant is active.
                 if (isCurrentTurn) {
                     Text(
                         text = "TURN",
@@ -109,6 +132,10 @@ fun CombatantCard(
                 }
             }
 
+            // INITIATIVE
+            // Initiative determines the combatant's position in turn order.
+            // The input accepts digits and a minus sign so negative values
+            // can also be entered.
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -131,8 +158,12 @@ fun CombatantCard(
                     )
                 )
 
+                // Only allow saving when the entered initiative
+                // can be converted into a valid integer.
                 Button(
                     onClick = {
+                        // Convert the text to an integer and pass it to the parent.
+                        // let() ensures the callback is only invoked when conversion succeeds.
                         initiativeText.toIntOrNull()?.let(onInitiativeChanged)
                     },
                     enabled = initiativeText.toIntOrNull() != null,
@@ -145,6 +176,8 @@ fun CombatantCard(
                 }
             }
 
+            // HIT POINTS SUMMARY
+            // Display the saved current HP alongside the combatant's maximum HP.
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -156,6 +189,7 @@ fun CombatantCard(
                     color = MaterialTheme.colorScheme.secondary
                 )
 
+                // Toggle the inline HP editor open or closed.
                 TextButton(
                     onClick = {
                         showHpEditor = !showHpEditor
@@ -168,6 +202,8 @@ fun CombatantCard(
                 }
             }
 
+            // CURRENT HP EDITOR
+            // Only display the input controls when the user chooses to update HP.
             if (showHpEditor) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -177,6 +213,7 @@ fun CombatantCard(
                     OutlinedTextField(
                         value = hpText,
                         onValueChange = {
+                            // Only allow numeric input for current hit points.
                             hpText = it.filter { character ->
                                 character.isDigit()
                             }
@@ -191,9 +228,14 @@ fun CombatantCard(
                         )
                     )
 
+                    // Save the updated HP if it is a valid integer and does
+                    // not exceed the combatant's maximum HP.
                     Button(
                         onClick = {
+                            // Send the new HP value to the parent for updating.
                             hpText.toIntOrNull()?.let(onHitPointsChanged)
+
+                            // Close the editor after submitting the update.
                             showHpEditor = false
                         },
                         enabled = hpText.toIntOrNull() != null &&

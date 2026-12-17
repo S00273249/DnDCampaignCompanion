@@ -35,12 +35,21 @@ import ie.daniel.dndcampaigncompanion.ui.theme.themedCardOutlineColor
 import ie.daniel.dndcampaigncompanion.ui.theme.themedPrimaryActionColor
 import ie.daniel.dndcampaigncompanion.ui.theme.themedPrimaryActionContentColor
 
+/**
+ * Displays local profiles that can be added to a campaign as players.
+ *
+ * Loads profiles that are not already members of the selected campaign
+ * and delegates the add-player operation to the CampaignViewModel.
+ */
 @Composable
 fun ManageCampaignMembersScreen(
     campaignViewModel: CampaignViewModel,
     campaignId: String,
     onBack: () -> Unit
 ) {
+    // Determine which background artwork matches the current theme.
+    // Luminance distinguishes the light parchment theme from the
+    // darker leather theme.
     val isLightTheme = MaterialTheme.colorScheme.background.luminance() > 0.5f
 
     val backgroundImage = if (isLightTheme) {
@@ -49,14 +58,21 @@ fun ManageCampaignMembersScreen(
         R.drawable.ember_leather_background
     }
 
+    // Collect the ViewModel state as Compose state.
+    // The screen automatically recomposes when available profiles change.
     val profilesState by campaignViewModel.availableProfilesUiState.collectAsState()
 
+    // Tracks whether a profile is currently being added and
+    // any error reported by the add-player operation.
     val addPlayerState by campaignViewModel.addPlayerUiState.collectAsState()
 
+    // Request profiles that can join the campaign whenever the
+    // campaign ID changes. The ViewModel handles loading and filtering.
     LaunchedEffect(campaignId) {
         campaignViewModel.loadAvailableProfiles(campaignId)
     }
 
+    // Draw the background artwork behind the screen content.
     Box(
         modifier = Modifier.fillMaxSize()
     ) {
@@ -67,12 +83,16 @@ fun ManageCampaignMembersScreen(
             contentScale = ContentScale.Crop
         )
 
+        // Arrange the heading, instructions, messages and profile list
+        // vertically. The list area can expand to use available space.
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            // Return to the campaign details screen through
+            // the navigation callback provided by the parent.
             Button(
                 onClick = onBack,
                 colors = ButtonDefaults.buttonColors(
@@ -83,6 +103,7 @@ fun ManageCampaignMembersScreen(
                 Text("Back to Campaign")
             }
 
+            // Screen heading and instructions.
             Text(
                 text = "Add Players",
                 style = MaterialTheme.typography.headlineMedium,
@@ -95,6 +116,8 @@ fun ManageCampaignMembersScreen(
                 color = MaterialTheme.colorScheme.onBackground
             )
 
+            // Display errors from the add-player operation.
+            // These are separate from errors loading available profiles.
             addPlayerState.errorMessage?.let { errorMessage ->
                 Text(
                     text = errorMessage,
@@ -103,8 +126,12 @@ fun ManageCampaignMembersScreen(
                 )
             }
 
+            // Display the appropriate content based on the
+            // profile loading state and the available results.
             when {
                 profilesState.isLoading -> {
+                    // Fill the remaining screen space with a centred
+                    // loading indicator while profiles are retrieved.
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -124,6 +151,8 @@ fun ManageCampaignMembersScreen(
                 }
 
                 profilesState.errorMessage != null -> {
+                    // Show an error if the ViewModel could not
+                    // retrieve the available profiles.
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -140,6 +169,8 @@ fun ManageCampaignMembersScreen(
                 }
 
                 profilesState.profiles.isEmpty() -> {
+                    // An empty list means there are no profiles
+                    // available to add to this campaign.
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -162,14 +193,21 @@ fun ManageCampaignMembersScreen(
                 }
 
                 else -> {
+                    // Display the available profiles in a scrollable list.
+                    // weight(1f) allows the list to occupy remaining
+                    // space below the heading and instructions.
                     LazyColumn(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
+                        // Use the profile ID as a stable key so Compose
+                        // can track each item when the list changes.
                         items(
                             items = profilesState.profiles,
                             key = { profile -> profile.id }
                         ) { profile ->
+                            // Each profile is displayed in a themed card
+                            // containing its name and an add-player action.
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
                                 colors = CardDefaults.cardColors(
@@ -180,6 +218,8 @@ fun ManageCampaignMembersScreen(
                                     themedCardOutlineColor()
                                 )
                             ) {
+                                // Keep profile information and its button
+                                // on the same row, centred vertically.
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -187,6 +227,9 @@ fun ManageCampaignMembersScreen(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
+                                    // Display profile details on the left.
+                                    // weight(1f) allows this section to
+                                    // use available space beside the button.
                                     Column(
                                         modifier = Modifier.weight(1f),
                                         verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -204,6 +247,9 @@ fun ManageCampaignMembersScreen(
                                         )
                                     }
 
+                                    // Add the selected profile to the campaign.
+                                    // The ViewModel handles the operation,
+                                    // while its state controls the button.
                                     Button(
                                         onClick = {
                                             campaignViewModel.addPlayerToCampaign(
@@ -212,12 +258,16 @@ fun ManageCampaignMembersScreen(
                                                 onSuccess = {}
                                             )
                                         },
+                                        // Prevent additional add-player requests
+                                        // while an operation is in progress.
                                         enabled = !addPlayerState.isAdding,
                                         colors = ButtonDefaults.buttonColors(
                                             containerColor = themedPrimaryActionColor(),
                                             contentColor = themedPrimaryActionContentColor()
                                         )
                                     ) {
+                                        // Update the button label while
+                                        // the profile is being added.
                                         Text(
                                             if (addPlayerState.isAdding) {
                                                 "Adding..."

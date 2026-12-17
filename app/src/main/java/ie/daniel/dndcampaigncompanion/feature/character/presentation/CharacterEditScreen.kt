@@ -50,11 +50,19 @@ fun CharacterEditScreen(
     onCharacterUpdated: () -> Unit,
     onBack: () -> Unit
 ) {
+    // Collect the ViewModel's character details and operation status.
+    // Compose observes these flows and updates the screen when their values change.
     val detailState by viewModel.detailUiState.collectAsState()
     val operationState by viewModel.operationUiState.collectAsState()
 
+    // The character being edited is supplied by the ViewModel after loading.
     val character = detailState.character
 
+    // Form values are stored separately from the character data.
+    // This lets the user make changes without immediately modifying the loaded character.
+    //
+    // characterId is used as the rememberSaveable key so the form state is reset
+    // when navigating to edit a different character.
     var name by rememberSaveable(characterId) { mutableStateOf("") }
     var species by rememberSaveable(characterId) { mutableStateOf("") }
     var characterClass by rememberSaveable(characterId) { mutableStateOf("") }
@@ -64,8 +72,12 @@ fun CharacterEditScreen(
     var description by rememberSaveable(characterId) { mutableStateOf("") }
     var backstory by rememberSaveable(characterId) { mutableStateOf("") }
 
+    // D8 is the initial Hit Die value until the loaded character's
+    // existing Hit Die is copied into the form.
     var hitDie by rememberSaveable(characterId) { mutableStateOf(8) }
 
+    // Ability scores are stored as strings while being edited.
+    // They are converted to integers when the user saves the character.
     var strength by rememberSaveable(characterId) { mutableStateOf("") }
     var dexterity by rememberSaveable(characterId) { mutableStateOf("") }
     var constitution by rememberSaveable(characterId) { mutableStateOf("") }
@@ -73,14 +85,20 @@ fun CharacterEditScreen(
     var wisdom by rememberSaveable(characterId) { mutableStateOf("") }
     var charisma by rememberSaveable(characterId) { mutableStateOf("") }
 
+    // Tracks whether the loaded character has been copied into the form.
+    // This prevents the form from being repeatedly overwritten by ViewModel updates.
     var hasLoadedCharacter by remember(characterId) {
         mutableStateOf(false)
     }
 
+    // Stores validation errors created by the form.
+    // ViewModel operation errors are displayed separately.
     var validationError by rememberSaveable(characterId) {
         mutableStateOf<String?>(null)
     }
 
+    // Select the background artwork based on the active theme.
+    // Luminance distinguishes the light parchment theme from the dark leather theme.
     val isLightTheme = MaterialTheme.colorScheme.background.luminance() > 0.5f
 
     val backgroundImage = if (isLightTheme) {
@@ -89,10 +107,15 @@ fun CharacterEditScreen(
         R.drawable.ember_leather_background
     }
 
+    // Request the character details when the character ID changes.
+    // LaunchedEffect prevents the request from running on every recomposition.
     LaunchedEffect(characterId) {
         viewModel.loadCharacter(characterId)
     }
 
+    // Populate the form after the correct character has been loaded.
+    // The character ID check prevents data from another character being copied in.
+    // hasLoadedCharacter ensures the user's edits are not overwritten by later updates.
     LaunchedEffect(character?.id) {
         if (character != null && character.id == characterId && !hasLoadedCharacter) {
             name = character.name
@@ -105,6 +128,8 @@ fun CharacterEditScreen(
             backstory = character.backstory.orEmpty()
             hitDie = character.hitDie
 
+            // Convert existing integer ability scores into strings for the input fields.
+            // Missing scores become empty strings.
             strength = character.strength?.toString().orEmpty()
             dexterity = character.dexterity?.toString().orEmpty()
             constitution = character.constitution?.toString().orEmpty()
@@ -112,6 +137,8 @@ fun CharacterEditScreen(
             wisdom = character.wisdom?.toString().orEmpty()
             charisma = character.charisma?.toString().orEmpty()
 
+            // Mark the form as initialized so later recompositions
+            // do not replace the user's changes with the original data.
             hasLoadedCharacter = true
         }
     }
@@ -127,6 +154,7 @@ fun CharacterEditScreen(
             contentScale = ContentScale.Crop
         )
 
+        // Transparent Scaffold allows the background artwork to remain visible.
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,
@@ -139,6 +167,8 @@ fun CharacterEditScreen(
                         )
                     },
                     navigationIcon = {
+                        // Cancel returns to the previous screen without saving.
+                        // It is disabled while an update is being processed.
                         TextButton(
                             onClick = onBack,
                             enabled = !operationState.isProcessing
@@ -156,7 +186,10 @@ fun CharacterEditScreen(
             }
         ) { innerPadding ->
 
+            // Select the content to display based on loading and error states.
             when {
+                // Wait until the character has loaded and its form values
+                // have been initialized before displaying the editable fields.
                 detailState.isLoading || !hasLoadedCharacter -> {
                     Column(
                         modifier = Modifier
@@ -171,6 +204,8 @@ fun CharacterEditScreen(
                     }
                 }
 
+                // Display an error if loading failed or no character was found.
+                // The user can return to the previous screen.
                 character == null || detailState.errorMessage != null -> {
                     Column(
                         modifier = Modifier
@@ -197,7 +232,9 @@ fun CharacterEditScreen(
                     }
                 }
 
+                // Display the editable form once the character has loaded successfully.
                 else -> {
+                    // The preceding conditions ensure the character is available here.
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
@@ -212,6 +249,8 @@ fun CharacterEditScreen(
                             color = themedAccentColor()
                         )
 
+                        // Character name is required.
+                        // Editing it clears any previous name validation error.
                         OutlinedTextField(
                             value = name,
                             onValueChange = {
@@ -224,6 +263,7 @@ fun CharacterEditScreen(
                             enabled = !operationState.isProcessing
                         )
 
+                        // Optional character information can be edited or left blank.
                         OutlinedTextField(
                             value = species,
                             onValueChange = { species = it },
@@ -269,6 +309,7 @@ fun CharacterEditScreen(
                             enabled = !operationState.isProcessing
                         )
 
+                        // Multi-line fields support longer descriptions and backstories.
                         OutlinedTextField(
                             value = description,
                             onValueChange = { description = it },
@@ -287,6 +328,8 @@ fun CharacterEditScreen(
                             enabled = !operationState.isProcessing
                         )
 
+                        // The Hit Die is stored as a number and selected using chips.
+                        // The selected value is used when saving the character.
                         Text(
                             text = "Hit Die",
                             style = MaterialTheme.typography.titleLarge,
@@ -325,6 +368,7 @@ fun CharacterEditScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
 
+                        // Reuse the same input component for all six ability scores.
                         EditAbilityScoreField(
                             label = "Strength",
                             value = strength,
@@ -367,6 +411,7 @@ fun CharacterEditScreen(
                             enabled = !operationState.isProcessing
                         )
 
+                        // Display validation errors from the form.
                         validationError?.let {
                             Text(
                                 text = it,
@@ -374,6 +419,7 @@ fun CharacterEditScreen(
                             )
                         }
 
+                        // Display errors returned by the ViewModel during an operation.
                         operationState.errorMessage?.let {
                             Text(
                                 text = it,
@@ -381,13 +427,17 @@ fun CharacterEditScreen(
                             )
                         }
 
+                        // Validate the form and submit the updated character.
                         Button(
                             onClick = {
+                                // A character must have a non-blank name.
                                 if (name.isBlank()) {
                                     validationError = "Please enter a character name."
                                     return@Button
                                 }
 
+                                // Collect all ability score inputs to apply
+                                // the same validation rule to each one.
                                 val scoreInputs = listOf(
                                     strength,
                                     dexterity,
@@ -397,6 +447,8 @@ fun CharacterEditScreen(
                                     charisma
                                 )
 
+                                // Blank scores are allowed, but any entered score
+                                // must be a valid whole number.
                                 if (scoreInputs.any {
                                         it.isNotBlank() && it.toIntOrNull() == null
                                     }
@@ -406,6 +458,9 @@ fun CharacterEditScreen(
                                     return@Button
                                 }
 
+                                // Create an updated copy of the loaded character.
+                                // This preserves the existing character fields
+                                // while replacing them with the current form values.
                                 viewModel.updateCharacter(
                                     character = character.copy(
                                         name = name.trim(),
@@ -424,16 +479,19 @@ fun CharacterEditScreen(
                                         charisma = charisma.toIntOrNull(),
                                         hitDie = hitDie
                                     ),
+                                    // Navigate away only after the update succeeds.
                                     onSuccess = onCharacterUpdated
                                 )
                             },
                             modifier = Modifier.fillMaxWidth(),
+                            // Prevent multiple update requests while processing.
                             enabled = !operationState.isProcessing,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = themedPrimaryActionColor(),
                                 contentColor = themedPrimaryActionContentColor()
                             )
                         ) {
+                            // Display progress while the ViewModel is saving changes.
                             if (operationState.isProcessing) {
                                 CircularProgressIndicator(
                                     color = themedPrimaryActionContentColor()
@@ -449,6 +507,13 @@ fun CharacterEditScreen(
     }
 }
 
+/**
+ * Reusable input field for editing a character's ability score.
+ *
+ * The value remains a string while the user edits it.
+ * Only digit characters are accepted, and the form checks that
+ * the value can be converted to an integer before saving.
+ */
 @Composable
 private fun EditAbilityScoreField(
     label: String,
@@ -458,6 +523,8 @@ private fun EditAbilityScoreField(
 ) {
     OutlinedTextField(
         value = value,
+        // Prevent non-digit characters from being entered.
+        // Integer conversion is checked again when the form is submitted.
         onValueChange = { input ->
             if (input.all { it.isDigit() }) {
                 onValueChange(input)

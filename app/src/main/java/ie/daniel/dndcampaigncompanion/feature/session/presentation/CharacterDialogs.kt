@@ -29,9 +29,9 @@ import ie.daniel.dndcampaigncompanion.data.local.entity.CampaignCharacterSpellEn
 import ie.daniel.dndcampaigncompanion.data.local.entity.CampaignInventoryItemEntity
 import ie.daniel.dndcampaigncompanion.ui.theme.themedAccentColor
 import ie.daniel.dndcampaigncompanion.ui.theme.themedPrimaryActionColor
-import ie.daniel.dndcampaigncompanion.ui.theme.themedPrimaryActionContentColor
 
 // These are the available categories when adding an inventory item.
+// Keeping them in one list ensures the dropdown uses consistent options.
 private val inventoryTypes = listOf(
     "Weapon",
     "Armour",
@@ -41,6 +41,8 @@ private val inventoryTypes = listOf(
 )
 
 // Allows the player to edit campaign-specific character statistics.
+// These values belong to the character's campaign assignment rather than
+// the character's general details, so changes apply within this campaign.
 @Composable
 fun CharacterStatsDialog(
     assignment: CampaignCharacterEntity,
@@ -48,6 +50,8 @@ fun CharacterStatsDialog(
     onSave: (CampaignCharacterEntity) -> Unit
 ) {
     // Stores the values currently being edited in the dialog.
+    // rememberSaveable preserves the form state across configuration changes,
+    // such as device rotation, while the dialog remains active.
     var level by rememberSaveable { mutableStateOf(assignment.level) }
     var currentHp by rememberSaveable {
         mutableStateOf(assignment.currentHp?.toString() ?: "0")
@@ -82,6 +86,7 @@ fun CharacterStatsDialog(
         },
         text = {
             // A LazyColumn allows the player to scroll through all the editable statistics.
+            // The fixed height keeps the dialog usable when the form is taller than the screen.
             LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.height(420.dp)
@@ -94,6 +99,7 @@ fun CharacterStatsDialog(
                     )
 
                     // The player can increase or decrease their level using these buttons.
+                    // The level is restricted to the usual character range of 1 to 20.
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -143,7 +149,8 @@ fun CharacterStatsDialog(
                         color = themedAccentColor()
                     )
 
-                    // Changing Constitution will cause the repository to recalculate maximum HP.
+                    // Ability scores are stored as strings while being edited.
+                    // They are converted to integers when the player saves the form.
                     NumberField("Strength", strength) { strength = it }
                     NumberField("Dexterity", dexterity) { dexterity = it }
                     NumberField("Constitution", constitution) { constitution = it }
@@ -156,7 +163,9 @@ fun CharacterStatsDialog(
         confirmButton = {
             TextButton(
                 onClick = {
-                    // Copies the edited values into the existing campaign character assignment.
+                    // Creates an updated copy of the existing assignment.
+                    // copy() preserves fields that are not being edited in this dialog.
+                    // Numeric text is converted back to nullable integers where appropriate.
                     val updated = assignment.copy(
                         level = level,
                         currentHp = currentHp.toIntOrNull(),
@@ -170,8 +179,11 @@ fun CharacterStatsDialog(
                     )
 
                     // Sends the updated assignment back to the screen for saving.
+                    // This dialog does not directly access the repository or database.
                     onSave(updated)
                 },
+                // Current HP must not be blank and Gold must contain a valid integer.
+                // Other ability score fields may be left blank.
                 enabled = currentHp.isNotBlank() &&
                         gold.toIntOrNull() != null,
                 colors = ButtonDefaults.textButtonColors(
@@ -185,6 +197,7 @@ fun CharacterStatsDialog(
             }
         },
         dismissButton = {
+            // Closes the dialog without sending the edited values to the parent screen.
             TextButton(
                 onClick = onDismiss,
                 colors = ButtonDefaults.textButtonColors(
@@ -201,6 +214,8 @@ fun CharacterStatsDialog(
 }
 
 // A reusable number input that only accepts digits.
+// Keeping this as a separate composable avoids repeating the same input logic
+// for character statistics, inventory quantities and item values.
 @Composable
 private fun NumberField(
     label: String,
@@ -211,6 +226,7 @@ private fun NumberField(
         value = value,
         onValueChange = { input ->
             // Prevents letters and other non-numeric characters from being entered.
+            // Empty input is allowed so the user can clear the field before typing.
             if (input.isEmpty() || input.all { it.isDigit() }) {
                 onValueChange(input)
             }
@@ -222,6 +238,7 @@ private fun NumberField(
 }
 
 // Allows the player to add a new inventory item or edit an existing one.
+// The dialog collects item details and passes them back to its parent for saving.
 @Composable
 fun InventoryItemDialog(
     existingItem: CampaignInventoryItemEntity?,
@@ -230,6 +247,7 @@ fun InventoryItemDialog(
 ) {
     // When editing, the fields start with the item's existing values.
     // When adding, they start with empty or default values.
+    // The existing item's ID acts as a key so switching items resets the form.
     var name by rememberSaveable(existingItem?.id) {
         mutableStateOf(existingItem?.name ?: "")
     }
@@ -244,11 +262,13 @@ fun InventoryItemDialog(
     }
 
     // Controls whether the inventory type dropdown is open.
+    // remember is sufficient because this is temporary UI state.
     var expanded by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
+            // Uses a different title depending on whether an item is being created or edited.
             Text(
                 text = if (existingItem == null) "Add Inventory Item" else "Edit Inventory Item",
                 color = themedAccentColor()
@@ -258,6 +278,7 @@ fun InventoryItemDialog(
             Column(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                // Item name is entered as normal text.
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
@@ -281,6 +302,7 @@ fun InventoryItemDialog(
                         expanded = expanded,
                         onDismissRequest = { expanded = false }
                     ) {
+                        // Selecting a category updates the form and closes the dropdown.
                         inventoryTypes.forEach { itemType ->
                             DropdownMenuItem(
                                 text = {
@@ -298,17 +320,21 @@ fun InventoryItemDialog(
                     }
                 }
 
+                // Reuses NumberField to restrict quantity and value to numeric input.
                 NumberField("Quantity", quantity) { quantity = it }
                 NumberField("Value in gold (optional)", value) { value = it }
             }
         },
         confirmButton = {
             TextButton(
+                // Requires a name, a positive quantity and either a blank value
+                // or a valid non-negative integer value.
                 enabled = name.isNotBlank() &&
                         (quantity.toIntOrNull() ?: 0) > 0 &&
                         (value.isBlank() || (value.toIntOrNull() ?: -1) >= 0),
                 onClick = {
                     // Sends the validated item details back to the inventory section.
+                    // A blank optional value is converted to null.
                     onSave(
                         name,
                         type,
@@ -327,6 +353,7 @@ fun InventoryItemDialog(
             }
         },
         dismissButton = {
+            // Closes the dialog without saving the entered item details.
             TextButton(
                 onClick = onDismiss,
                 colors = ButtonDefaults.textButtonColors(
@@ -343,6 +370,7 @@ fun InventoryItemDialog(
 }
 
 // Allows the player to add a new spell or edit an existing one.
+// Spell information is passed back to the parent screen rather than saved here.
 @Composable
 fun SpellDialog(
     existingSpell: CampaignCharacterSpellEntity?,
@@ -350,6 +378,7 @@ fun SpellDialog(
     onSave: (String, String?) -> Unit
 ) {
     // Loads the existing spell values when editing, or empty values when adding.
+    // The spell ID key resets the form if a different spell is opened.
     var name by rememberSaveable(existingSpell?.id) {
         mutableStateOf(existingSpell?.name ?: "")
     }
@@ -360,6 +389,7 @@ fun SpellDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
+            // Changes the dialog title based on the current operation.
             Text(
                 text = if (existingSpell == null) "Add Spell" else "Edit Spell",
                 color = themedAccentColor()
@@ -369,6 +399,7 @@ fun SpellDialog(
             Column(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                // Spell name is required and entered as normal text.
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
@@ -376,6 +407,7 @@ fun SpellDialog(
                     singleLine = true
                 )
 
+                // Description is optional and allows multiple lines of text.
                 OutlinedTextField(
                     value = description,
                     onValueChange = { description = it },
@@ -386,9 +418,11 @@ fun SpellDialog(
         },
         confirmButton = {
             TextButton(
+                // Prevents saving a spell without a name.
                 enabled = name.isNotBlank(),
                 onClick = {
                     // Sends the spell name and optional description back to the spells section.
+                    // A blank description is converted to null.
                     onSave(
                         name,
                         description.takeIf { it.isNotBlank() }
@@ -405,6 +439,7 @@ fun SpellDialog(
             }
         },
         dismissButton = {
+            // Closes the dialog without saving the spell.
             TextButton(
                 onClick = onDismiss,
                 colors = ButtonDefaults.textButtonColors(

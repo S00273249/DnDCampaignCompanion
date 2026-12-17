@@ -61,12 +61,15 @@ fun DiceResultsContent(
     encounterHistory: List<DiceRollEntity> = emptyList(),
     isEncounterMode: Boolean = false
 ) {
+    // Get the current theme's colours so the results screen follows the app-wide design system.
     val accentColor = themedAccentColor()
     val cardColor = themedCardContainerColor()
     val cardOutline = themedCardOutlineColor()
     val primaryActionColor = themedPrimaryActionColor()
     val primaryActionContentColor = themedPrimaryActionContentColor()
 
+    // Determine whether the current theme is light or dark using the background's brightness.
+    // The corresponding artwork provides a different visual texture for each theme.
     val isLightTheme =
         MaterialTheme.colorScheme.background.luminance() > 0.5f
 
@@ -76,6 +79,7 @@ fun DiceResultsContent(
         R.drawable.ember_leather_background
     }
 
+    // The Box layers the background artwork behind the scrollable results content.
     Box(
         modifier = Modifier.fillMaxSize()
     ) {
@@ -86,6 +90,8 @@ fun DiceResultsContent(
             contentScale = ContentScale.Crop
         )
 
+        // The entire screen scrolls vertically so result details and history remain
+        // accessible on smaller displays and when the content grows.
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -95,6 +101,7 @@ fun DiceResultsContent(
         ) {
 
             // RESULTS HEADING
+            // Displays a decorative heading and gradient divider to mark the completed roll.
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -108,6 +115,7 @@ fun DiceResultsContent(
                     letterSpacing = 3.sp
                 )
 
+                // A horizontal gradient fades at both ends while highlighting the centre.
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -127,6 +135,8 @@ fun DiceResultsContent(
             }
 
             // 3D DICE SHOWCASE
+            // The parent composable provides the dice visuals, keeping their implementation
+            // separate from the layout and result information displayed on this screen.
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -137,11 +147,14 @@ fun DiceResultsContent(
             }
 
             // MAIN RESULT PANEL
+            // The result is nullable because this content can be displayed before a roll exists.
+            // Only show the detailed result panel when a completed roll is available.
             latestResult?.let { result ->
 
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        // A vertical gradient adds depth while using colours from the current theme.
                         .background(
                             brush = Brush.verticalGradient(
                                 listOf(
@@ -168,6 +181,7 @@ fun DiceResultsContent(
 
                     HorizontalDivider(color = cardOutline)
 
+                    // Display each individual die result before showing the calculated total.
                     result.individualResults.forEach { diceResult ->
 
                         Row(
@@ -192,6 +206,7 @@ fun DiceResultsContent(
 
                     HorizontalDivider(color = cardOutline)
 
+                    // Subtotal is the sum of the individual dice, before applying the modifier.
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
@@ -209,6 +224,7 @@ fun DiceResultsContent(
                         )
                     }
 
+                    // Display positive modifiers with a '+' sign and negative modifiers as-is.
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
@@ -232,6 +248,7 @@ fun DiceResultsContent(
 
                     HorizontalDivider(color = cardOutline)
 
+                    // The final total receives the strongest visual emphasis in the result panel.
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -256,6 +273,7 @@ fun DiceResultsContent(
             }
 
             // ROLL AGAIN BUTTON
+            // The callback lets the parent screen decide how to initiate the next roll.
             Button(
                 onClick = onRollAgain,
                 modifier = Modifier
@@ -277,6 +295,8 @@ fun DiceResultsContent(
             }
 
             // ROLL HISTORY
+            // Encounter mode displays rolls saved for the active encounter.
+            // Standard mode displays the user's personal dice roll history instead.
             if (isEncounterMode) {
 
                 Text(
@@ -287,10 +307,13 @@ fun DiceResultsContent(
                     letterSpacing = 1.sp
                 )
 
+                // A separate composable handles the layout of saved encounter rolls.
                 EncounterRollHistory(history = encounterHistory)
 
             } else if (history.isNotEmpty()) {
 
+                // Personal history is only displayed when there are previous rolls to show.
+                // The Clear button delegates history management to the parent screen.
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -315,6 +338,8 @@ fun DiceResultsContent(
                     }
                 }
 
+                // Display previous results in cards, numbering them from newest to oldest.
+                // The index is used to calculate the displayed roll number.
                 history.forEachIndexed { index, result ->
 
                     Card(
@@ -350,6 +375,7 @@ fun DiceResultsContent(
                                 )
                             }
 
+                            // Join the individual die results into a single readable summary.
                             Text(
                                 text = result.individualResults.joinToString("  +  ") {
                                     "${it.diceType.displayName}: ${it.value}"
@@ -358,6 +384,7 @@ fun DiceResultsContent(
                                 fontSize = 13.sp
                             )
 
+                            // Show the subtotal and modifier separately to explain how the total was formed.
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween
@@ -381,6 +408,7 @@ fun DiceResultsContent(
                 }
             }
 
+            // Adds a little extra space at the bottom so the final item is not tight against the edge.
             Spacer(modifier = Modifier.height(12.dp))
         }
     }

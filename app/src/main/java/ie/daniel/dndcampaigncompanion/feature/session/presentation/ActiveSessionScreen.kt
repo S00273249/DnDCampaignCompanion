@@ -20,7 +20,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ie.daniel.dndcampaigncompanion.DndCampaignApplication
@@ -46,10 +46,14 @@ fun ActiveSessionScreen(
     diceRollViewModel: DiceRollViewModel,
     onExitSession: () -> Unit
 ) {
+    // Provides access to the application-level dependency container.
+    // Repositories are shared across the app and injected into ViewModels through factories.
     val context = LocalContext.current
     val appContainer =
         (context.applicationContext as DndCampaignApplication).appContainer
 
+    // Creates the Journal ViewModel using the repository responsible for session notes.
+    // The ViewModel is scoped to this navigation destination and manages the journal state.
     val journalViewModel: JournalViewModel = viewModel(
         factory = JournalViewModelFactory(
             sessionNoteRepository = appContainer.sessionNoteRepository
@@ -67,6 +71,7 @@ fun ActiveSessionScreen(
     )
 
     // Creates the Encounter ViewModel using the shared encounter repository.
+    // It manages encounter state and combat actions while the session is active.
     val encounterViewModel: EncounterViewModel = viewModel(
         factory = EncounterViewModelFactory(
             encounterRepository = appContainer.encounterRepository,
@@ -74,22 +79,30 @@ fun ActiveSessionScreen(
         )
     )
 
+    // Loads the requested session whenever the session ID changes.
     LaunchedEffect(sessionId) {
         sessionViewModel.loadSession(sessionId)
     }
 
+    // Collects ViewModel StateFlows as Compose state.
+    // Compose automatically recomposes the screen when these values change.
     val sessionState by sessionViewModel.uiState.collectAsState()
     val campaignState by campaignViewModel.uiState.collectAsState()
     val campaignDetailsState by campaignViewModel.detailsUiState.collectAsState()
     val campaignPhotosState by sessionViewModel.campaignPhotosUiState.collectAsState()
     val operationState by sessionViewModel.operationUiState.collectAsState()
 
+    // Extracts the loaded session for easier access throughout the screen.
     val session = sessionState.session
 
-    // Detects whether the device is currently in landscape orientation.
-    val configuration = LocalConfiguration.current
-    val isLandscape = configuration.screenWidthDp > configuration.screenHeightDp
+    // Reads the actual dimensions of the current Compose window.
+    // containerSize is measured in pixels and reflects the available window area.
+    // Comparing its width and height determines whether the layout is landscape.
+    val containerSize = LocalWindowInfo.current.containerSize
+    val isLandscape = containerSize.width > containerSize.height
 
+    // Once the session has loaded, fetches its campaign details and gallery photos.
+    // The campaign ID is used as the effect key so these loads run again if the campaign changes.
     LaunchedEffect(session?.campaignId) {
         session?.campaignId?.let { campaignId ->
             campaignViewModel.loadCampaignDetails(campaignId)
@@ -97,18 +110,22 @@ fun ActiveSessionScreen(
         }
     }
 
+    // Remembers which profile is currently being used within this session.
+    // The session ID key resets this selection when entering a different session.
     var selectedSessionProfileId by rememberSaveable(sessionId) {
         mutableStateOf<String?>(null)
     }
 
+    // Defaults the session profile to the currently active app profile.
+    // Only sets the default while no session profile has been selected.
     LaunchedEffect(sessionId, campaignState.activeProfileId) {
         if (selectedSessionProfileId == null) {
             selectedSessionProfileId = campaignState.activeProfileId
         }
     }
 
-    // Loads the private notes belonging to the currently selected session profile.
-    // Changing profiles automatically loads that profile's own notes.
+    // Loads the private journal notes belonging to the selected profile.
+    // Changing profiles reloads the notes for that profile within the current session.
     LaunchedEffect(sessionId, selectedSessionProfileId) {
         selectedSessionProfileId?.let { userId ->
             journalViewModel.loadNotes(
@@ -118,14 +135,19 @@ fun ActiveSessionScreen(
         }
     }
 
+    // Finds the selected profile's campaign membership.
+    // Membership provides the user's campaign role and associated character information.
     val selectedSessionMember = campaignDetailsState.members.firstOrNull {
         it.membership.userId == selectedSessionProfileId
     }
 
+    // Determines whether the selected profile is a DM or a player.
+    // This role controls which session destinations and features are available.
     val selectedSessionRole = selectedSessionMember?.membership?.role
     val isDungeonMaster = selectedSessionRole == CampaignRole.DM
 
-    // Loads encounters for the currently selected DM profile and session.
+    // Loads encounter data only when the selected profile is a DM
+    // and both the campaign ID and DM profile ID are available.
     LaunchedEffect(
         session?.campaignId,
         sessionId,
@@ -148,6 +170,8 @@ fun ActiveSessionScreen(
         }
     }
 
+    // Converts campaign membership information into the simpler profile options
+    // expected by the session profile switcher in the header.
     val sessionProfiles = campaignDetailsState.members.map { member ->
         SessionProfileOption(
             userId = member.membership.userId,
@@ -157,10 +181,15 @@ fun ActiveSessionScreen(
         )
     }
 
+    // Creates a lookup from profile IDs to usernames.
+    // This is useful when displaying gallery photos with the name of their uploader.
     val uploaderUsernames = campaignDetailsState.members.associate { member ->
         member.membership.userId to (member.profile?.username ?: "Unknown User")
     }
 
+    // Builds the navigation destinations according to the selected profile's role.
+    // Players see their character and journal, while DMs see session management tools.
+    // The gallery is available to both roles.
     val destinations = when (selectedSessionRole) {
         CampaignRole.DM -> listOf(
             ActiveSessionDestination.SESSION,
@@ -177,21 +206,29 @@ fun ActiveSessionScreen(
             ActiveSessionDestination.GALLERY
         )
 
+        // No destinations are shown until a valid campaign role is available.
         null -> emptyList()
     }
 
+    // Remembers the currently displayed session section.
+    // The selected destination is restored when the device rotates within the session.
     var selectedDestination by rememberSaveable(sessionId) {
         mutableStateOf(ActiveSessionDestination.CHARACTER)
     }
 
+    // Tracks which profile has already triggered the default destination selection.
+    // This prevents the default from being repeatedly applied during recomposition.
     var lastHandledProfileId by rememberSaveable(sessionId) {
         mutableStateOf<String?>(null)
     }
 
+    // Controls whether the full camera screen is displayed instead of session content.
     var showCamera by rememberSaveable(sessionId) {
         mutableStateOf(false)
     }
 
+    // When the selected profile changes, opens the appropriate starting section.
+    // DMs start at Session and players start at Character.
     LaunchedEffect(selectedSessionProfileId, selectedSessionRole) {
         if (
             selectedSessionProfileId != null &&
@@ -208,7 +245,8 @@ fun ActiveSessionScreen(
     }
 
     // Handles deliberate navigation to the Dice Roller.
-    // Rotation restores the selected destination without resetting the dice state.
+    // Resets its session-entry state only when navigating into Dice from another section.
+    // This avoids resetting the dice state when the screen is recomposed or rotated.
     fun selectDestination(destination: ActiveSessionDestination) {
         if (
             destination == ActiveSessionDestination.DICE &&
@@ -220,8 +258,10 @@ fun ActiveSessionScreen(
         selectedDestination = destination
     }
 
+    // Displays the dedicated camera screen when the user chooses to capture or import a photo.
     if (showCamera) {
         CampaignCameraScreen(
+            // Saves captured photos to the session gallery under the selected profile.
             onPhotoCaptured = { uri ->
                 selectedSessionMember?.membership?.userId?.let { userId ->
                     sessionViewModel.recordSessionPhoto(
@@ -232,8 +272,10 @@ fun ActiveSessionScreen(
                     )
                 }
 
+                // Returns to the session screen after the capture callback.
                 showCamera = false
             },
+            // Saves imported photos using the same gallery flow, but records their source as IMPORT.
             onPhotoImported = { uri ->
                 selectedSessionMember?.membership?.userId?.let { userId ->
                     sessionViewModel.recordSessionPhoto(
@@ -246,13 +288,17 @@ fun ActiveSessionScreen(
 
                 showCamera = false
             },
+            // Allows the user to leave the camera screen without saving a photo.
             onBack = {
                 showCamera = false
             }
         )
     } else {
+        // Scaffold provides the main session layout and handles system window insets.
         Scaffold(
             containerColor = Color.Transparent,
+            // In landscape, only horizontal and bottom safe areas are applied here.
+            // In portrait, the full safe drawing insets are used.
             contentWindowInsets = if (isLandscape) {
                 WindowInsets.safeDrawing.only(
                     WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom
@@ -260,6 +306,8 @@ fun ActiveSessionScreen(
             } else {
                 WindowInsets.safeDrawing
             },
+            // Portrait navigation appears at the bottom of the screen.
+            // Landscape uses a navigation rail beside the active content instead.
             bottomBar = {
                 if (!isLandscape) {
                     ActiveSessionNavigation(
@@ -274,6 +322,7 @@ fun ActiveSessionScreen(
             }
         ) { innerPadding ->
             // Keeps the header at the top and the active content below it.
+            // Scaffold's inner padding prevents content from overlapping system bars or navigation.
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -281,6 +330,7 @@ fun ActiveSessionScreen(
             ) {
                 // Uses the original decorative header in portrait and a
                 // compact header in landscape to save vertical space.
+                // Both headers allow profile switching and exiting the session.
                 if (isLandscape) {
                     ActiveSessionLandscapeHeader(
                         sessionTitle = session?.title ?: "Active Session",
@@ -330,6 +380,9 @@ fun ActiveSessionScreen(
                                 .weight(1f)
                                 .fillMaxSize()
                         ) {
+                            // Displays the content for the selected session destination.
+                            // Shared ViewModels and callbacks allow each section to perform
+                            // actions without directly managing the overall session navigation.
                             ActiveSessionContent(
                                 isLoading = sessionState.isLoading || campaignDetailsState.isLoading,
                                 sessionExists = session != null,
@@ -349,6 +402,7 @@ fun ActiveSessionScreen(
                                 journalViewModel = journalViewModel,
                                 characterViewModel = characterViewModel,
                                 encounterViewModel = encounterViewModel,
+                                // Completes the session for the selected profile.
                                 onCompleteSession = {
                                     sessionViewModel.completeSession(
                                         sessionId = sessionId,
@@ -356,6 +410,7 @@ fun ActiveSessionScreen(
                                         onSuccess = {}
                                     )
                                 },
+                                // Records a camera photo in the campaign gallery.
                                 onPhotoCaptured = { uri ->
                                     selectedSessionMember?.membership?.userId?.let { userId ->
                                         sessionViewModel.recordSessionPhoto(
@@ -366,6 +421,7 @@ fun ActiveSessionScreen(
                                         )
                                     }
                                 },
+                                // Records an imported photo in the campaign gallery.
                                 onPhotoImported = { uri ->
                                     selectedSessionMember?.membership?.userId?.let { userId ->
                                         sessionViewModel.recordSessionPhoto(
@@ -376,6 +432,7 @@ fun ActiveSessionScreen(
                                         )
                                     }
                                 },
+                                // Deletes a gallery photo using the selected profile's user ID.
                                 onDeletePhoto = { photoId ->
                                     selectedSessionMember?.membership?.userId?.let { userId ->
                                         sessionViewModel.deleteCampaignPhoto(
@@ -384,9 +441,11 @@ fun ActiveSessionScreen(
                                         )
                                     }
                                 },
+                                // Opens the dedicated camera screen.
                                 onOpenCamera = {
                                     showCamera = true
                                 },
+                                // Returns to the default section for the selected role.
                                 onBack = {
                                     selectedDestination = if (isDungeonMaster) {
                                         ActiveSessionDestination.SESSION
@@ -399,11 +458,14 @@ fun ActiveSessionScreen(
                     }
                 } else {
                     // Preserves the existing portrait content layout.
+                    // The active destination takes up the remaining space below the header.
                     Box(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
                     ) {
+                        // Displays the same session content and callbacks as landscape.
+                        // Only the surrounding navigation and layout change with orientation.
                         ActiveSessionContent(
                             isLoading = sessionState.isLoading || campaignDetailsState.isLoading,
                             sessionExists = session != null,
@@ -423,6 +485,7 @@ fun ActiveSessionScreen(
                             journalViewModel = journalViewModel,
                             characterViewModel = characterViewModel,
                             encounterViewModel = encounterViewModel,
+                            // Completes the session for the selected profile.
                             onCompleteSession = {
                                 sessionViewModel.completeSession(
                                     sessionId = sessionId,
@@ -430,6 +493,7 @@ fun ActiveSessionScreen(
                                     onSuccess = {}
                                 )
                             },
+                            // Records a camera photo in the campaign gallery.
                             onPhotoCaptured = { uri ->
                                 selectedSessionMember?.membership?.userId?.let { userId ->
                                     sessionViewModel.recordSessionPhoto(
@@ -440,6 +504,7 @@ fun ActiveSessionScreen(
                                     )
                                 }
                             },
+                            // Records an imported photo in the campaign gallery.
                             onPhotoImported = { uri ->
                                 selectedSessionMember?.membership?.userId?.let { userId ->
                                     sessionViewModel.recordSessionPhoto(
@@ -450,6 +515,7 @@ fun ActiveSessionScreen(
                                     )
                                 }
                             },
+                            // Deletes a gallery photo using the selected profile's user ID.
                             onDeletePhoto = { photoId ->
                                 selectedSessionMember?.membership?.userId?.let { userId ->
                                     sessionViewModel.deleteCampaignPhoto(
@@ -458,9 +524,11 @@ fun ActiveSessionScreen(
                                     )
                                 }
                             },
+                            // Opens the dedicated camera screen.
                             onOpenCamera = {
                                 showCamera = true
                             },
+                            // Returns to the default section for the selected role.
                             onBack = {
                                 selectedDestination = if (isDungeonMaster) {
                                     ActiveSessionDestination.SESSION

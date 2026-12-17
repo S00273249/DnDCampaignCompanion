@@ -58,18 +58,27 @@ fun SessionCreationScreen(
     onSessionCreated: () -> Unit,
     onBack: () -> Unit
 ) {
+    // Local Compose state stores the values currently being entered.
+    // These are form values, not yet a saved session in the database.
     var sessionTitle by remember { mutableStateOf("") }
     var sessionDescription by remember { mutableStateOf("") }
 
+    // Date and time are stored separately until the user has selected
+    // all required values and the form combines them into a DateTime.
     var selectedDate by remember { mutableStateOf<LocalDate?>(null) }
     var selectedHour by remember { mutableStateOf<Int?>(null) }
     var selectedMinute by remember { mutableStateOf<Int?>(null) }
 
+    // These flags control whether the date and time picker dialogs appear.
     var showDatePicker by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
 
+    // Collect the ViewModel's StateFlow as Compose state.
+    // Changes to the creation status or error message automatically
+    // trigger recomposition of the screen.
     val creationState by sessionViewModel.sessionCreationUiState.collectAsState()
 
+    // Determine which decorative background suits the active theme.
     val isLightTheme = MaterialTheme.colorScheme.background.luminance() > 0.5f
 
     val backgroundImage = if (isLightTheme) {
@@ -78,9 +87,11 @@ fun SessionCreationScreen(
         R.drawable.ember_leather_background
     }
 
+    // Format the selected date and time for display in the buttons.
     val dateFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy")
     val timeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
+    // Box allows the background image to sit behind the form content.
     Box(
         modifier = Modifier.fillMaxSize()
     ) {
@@ -103,6 +114,7 @@ fun SessionCreationScreen(
                 color = themedAccentColor()
             )
 
+            // Required session title entered by the Dungeon Master.
             OutlinedTextField(
                 value = sessionTitle,
                 onValueChange = { sessionTitle = it },
@@ -113,6 +125,8 @@ fun SessionCreationScreen(
                 singleLine = true
             )
 
+            // Opens the date picker rather than requiring manual date input.
+            // The button displays the selected date once one has been chosen.
             Button(
                 onClick = {
                     showDatePicker = true
@@ -129,6 +143,8 @@ fun SessionCreationScreen(
                 )
             }
 
+            // Opens the time picker.
+            // The selected hour and minute are formatted as 24-hour time.
             Button(
                 onClick = {
                     showTimePicker = true
@@ -151,6 +167,8 @@ fun SessionCreationScreen(
                 )
             }
 
+            // Optional session description.
+            // Allow multiple lines so the Dungeon Master can enter more detail.
             OutlinedTextField(
                 value = sessionDescription,
                 onValueChange = { sessionDescription = it },
@@ -162,6 +180,8 @@ fun SessionCreationScreen(
                 maxLines = 5
             )
 
+            // Display errors reported by the ViewModel, such as a failure
+            // to create the session or a validation error.
             creationState.errorMessage?.let { error ->
                 Text(
                     text = error,
@@ -170,6 +190,7 @@ fun SessionCreationScreen(
                 )
             }
 
+            // Create the session only when the required form values exist.
             Button(
                 onClick = {
                     if (
@@ -178,6 +199,8 @@ fun SessionCreationScreen(
                         selectedHour != null &&
                         selectedMinute != null
                     ) {
+                        // Combine the separately selected date and time
+                        // into one LocalDateTime value.
                         val scheduledDateTime = LocalDateTime.of(
                             selectedDate!!,
                             LocalTime.of(
@@ -186,11 +209,19 @@ fun SessionCreationScreen(
                             )
                         )
 
+                        // Convert the selected local date and time into a
+                        // Unix timestamp in milliseconds for storage.
+                        //
+                        // atZone() applies the device's local time zone
+                        // before converting the value to an absolute instant.
                         val scheduledAt = scheduledDateTime
                             .atZone(ZoneId.systemDefault())
                             .toInstant()
                             .toEpochMilli()
 
+                        // Pass the form data to the ViewModel.
+                        // The ViewModel handles creation through the repository
+                        // and invokes onSessionCreated when successful.
                         sessionViewModel.createSession(
                             campaignId = campaignId,
                             title = sessionTitle,
@@ -201,16 +232,21 @@ fun SessionCreationScreen(
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),
+
+                // Prevent submission while creating and until every
+                // required form field has a valid selection.
                 enabled = !creationState.isCreating &&
                         sessionTitle.isNotBlank() &&
                         selectedDate != null &&
                         selectedHour != null &&
                         selectedMinute != null,
+
                 colors = ButtonDefaults.buttonColors(
                     containerColor = themedPrimaryActionColor(),
                     contentColor = themedPrimaryActionContentColor()
                 )
             ) {
+                // Update the button label to communicate progress.
                 Text(
                     text = if (creationState.isCreating) {
                         "Creating Session..."
@@ -220,6 +256,8 @@ fun SessionCreationScreen(
                 )
             }
 
+            // Return to the previous screen without creating a session.
+            // Disable cancellation while the creation operation is running.
             OutlinedButton(
                 onClick = onBack,
                 modifier = Modifier.fillMaxWidth(),
@@ -233,21 +271,29 @@ fun SessionCreationScreen(
         }
     }
 
+    // Display the date picker as a dialog when requested.
     if (showDatePicker) {
+
+        // rememberDatePickerState holds the date currently selected
+        // inside the Material date picker.
         val datePickerState = rememberDatePickerState()
 
         DatePickerDialog(
             onDismissRequest = {
+                // Close the dialog when dismissed without confirming.
                 showDatePicker = false
             },
             confirmButton = {
                 TextButton(
                     onClick = {
+                        // The picker provides its selected date as
+                        // milliseconds. Convert it back into a LocalDate.
                         datePickerState.selectedDateMillis?.let { millis ->
                             selectedDate = Instant.ofEpochMilli(millis)
                                 .atZone(ZoneOffset.UTC)
                                 .toLocalDate()
                         }
+
                         showDatePicker = false
                     }
                 ) {
@@ -260,6 +306,7 @@ fun SessionCreationScreen(
             dismissButton = {
                 TextButton(
                     onClick = {
+                        // Close without updating the form's selected date.
                         showDatePicker = false
                     }
                 ) {
@@ -276,7 +323,11 @@ fun SessionCreationScreen(
         }
     }
 
+    // Display the time picker as a dialog when requested.
     if (showTimePicker) {
+
+        // Reopen the picker using the previously selected time if available.
+        // Otherwise, default to midday.
         val timePickerState = rememberTimePickerState(
             initialHour = selectedHour ?: 12,
             initialMinute = selectedMinute ?: 0,
@@ -293,6 +344,8 @@ fun SessionCreationScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
+                        // Copy the chosen time from the dialog into the
+                        // screen's form state when the user confirms.
                         selectedHour = timePickerState.hour
                         selectedMinute = timePickerState.minute
                         showTimePicker = false
@@ -307,6 +360,7 @@ fun SessionCreationScreen(
             dismissButton = {
                 TextButton(
                     onClick = {
+                        // Close without applying the newly chosen time.
                         showTimePicker = false
                     }
                 ) {

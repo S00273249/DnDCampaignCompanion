@@ -47,6 +47,16 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+/**
+ * Displays the Dungeon Master's workspace for a campaign session.
+ *
+ * Shows session information, status, scheduled and actual timings,
+ * duration, operation errors and the option to complete an active session.
+ *
+ * The session itself and its operation state are supplied by the parent.
+ * This screen displays the information and invokes callbacks for actions,
+ * leaving session persistence and business logic to the ViewModel.
+ */
 @Composable
 fun DmSessionScreen(
     session: SessionEntity,
@@ -54,25 +64,36 @@ fun DmSessionScreen(
     onCompleteSession: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    // Controls whether the session completion confirmation dialog is visible.
+    // This is local UI state because it only affects the display of the dialog.
     var showCompleteDialog by remember {
         mutableStateOf(false)
     }
 
+    // Determines whether the current Material theme is light or dark.
+    // Luminance measures how bright a colour is, allowing the screen
+    // to select a suitable background texture for the active theme.
     val isLightTheme = MaterialTheme.colorScheme.background.luminance() > 0.5f
 
+    // Uses the parchment background for light mode and the leather texture for dark mode.
     val backgroundTexture = if (isLightTheme) {
         R.drawable.arcane_handmade_paper_background
     } else {
         R.drawable.ember_leather_background
     }
 
+    // Gets the shared theme accent colour used for headings and actions.
     val accentColor = themedAccentColor()
 
+    // Creates a consistent colour configuration for the primary completion button.
+    // Both the button background and its text colour come from the theme helpers.
     val completeButtonColors = ButtonDefaults.buttonColors(
         containerColor = themedPrimaryActionColor(),
         contentColor = themedPrimaryActionContentColor()
     )
 
+    // Creates date and time formatters using the device's locale.
+    // remember avoids recreating these formatter objects during every recomposition.
     val dateFormatter = remember {
         SimpleDateFormat("EEEE, d MMMM yyyy", Locale.getDefault())
     }
@@ -83,17 +104,22 @@ fun DmSessionScreen(
 
     // Calculates how long the session has been running.
     // If it has already finished, the completion time is used instead.
+    // remember recalculates the duration only when the start or completion time changes.
     val duration = remember(session.startedAt, session.completedAt) {
         val startTime = session.startedAt
         val endTime = session.completedAt ?: System.currentTimeMillis()
 
+        // A session without a start time does not have a meaningful duration yet.
         if (startTime == null) {
             null
         } else {
+            // Converts the difference between the timestamps from milliseconds to minutes.
+            // coerceAtLeast prevents a negative duration if the timestamps are out of order.
             val totalMinutes = ((endTime - startTime).coerceAtLeast(0L)) / 60_000
             val hours = totalMinutes / 60
             val minutes = totalMinutes % 60
 
+            // Displays the duration in hours and minutes when necessary.
             when {
                 hours > 0 -> "${hours}h ${minutes}m"
                 else -> "${minutes}m"
@@ -101,9 +127,11 @@ fun DmSessionScreen(
         }
     }
 
+    // Box allows the background image and foreground content to occupy the same space.
     Box(
         modifier = modifier.fillMaxSize()
     ) {
+        // Draws the selected theme texture behind the session workspace.
         Image(
             painter = painterResource(id = backgroundTexture),
             contentDescription = null,
@@ -111,6 +139,8 @@ fun DmSessionScreen(
             contentScale = androidx.compose.ui.layout.ContentScale.Crop
         )
 
+        // Makes the workspace vertically scrollable so its content can fit
+        // on smaller displays and in landscape orientation.
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -118,6 +148,7 @@ fun DmSessionScreen(
                 .padding(vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            // Displays the workspace heading and a short explanation of its purpose.
             Column(
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
@@ -135,6 +166,7 @@ fun DmSessionScreen(
                 )
             }
 
+            // Displays the main session information inside a themed card.
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(
@@ -149,12 +181,15 @@ fun DmSessionScreen(
                     modifier = Modifier.padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    // Displays the session's title.
                     Text(
                         text = session.title,
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
 
+                    // Converts the stored session status enum into readable text.
+                    // This keeps internal enum values separate from the UI labels.
                     val statusText = when (session.status) {
                         SessionStatus.PLANNED -> "Planned"
                         SessionStatus.IN_PROGRESS -> "In Progress"
@@ -162,6 +197,8 @@ fun DmSessionScreen(
                         SessionStatus.CANCELLED -> "Cancelled"
                     }
 
+                    // Displays the session status using a background colour
+                    // appropriate to its current state.
                     Surface(
                         color = when (session.status) {
                             SessionStatus.IN_PROGRESS ->
@@ -173,6 +210,7 @@ fun DmSessionScreen(
                             else ->
                                 MaterialTheme.colorScheme.surfaceVariant
                         },
+                        // Selects a matching text colour to maintain readability.
                         contentColor = when (session.status) {
                             SessionStatus.IN_PROGRESS ->
                                 MaterialTheme.colorScheme.onPrimaryContainer
@@ -196,6 +234,7 @@ fun DmSessionScreen(
                         )
                     }
 
+                    // Displays the optional session description when it contains text.
                     if (!session.description.isNullOrBlank()) {
                         Text(
                             text = session.description,
@@ -206,6 +245,8 @@ fun DmSessionScreen(
                 }
             }
 
+            // Displays the session's scheduled time, actual start time,
+            // calculated duration and completion time when available.
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(
@@ -227,12 +268,16 @@ fun DmSessionScreen(
                         color = accentColor
                     )
 
+                    // scheduledAt is stored as a timestamp and formatted
+                    // into a readable date and time for display.
                     SessionDetailRow(
                         label = "Scheduled",
                         value = "${dateFormatter.format(Date(session.scheduledAt))} " +
                                 "at ${timeFormatter.format(Date(session.scheduledAt))}"
                     )
 
+                    // Displays the actual start time if the session has started.
+                    // A null start time means the session has not started yet.
                     SessionDetailRow(
                         label = "Started",
                         value = session.startedAt?.let {
@@ -241,11 +286,14 @@ fun DmSessionScreen(
                         } ?: "Not started"
                     )
 
+                    // Displays the calculated duration or a fallback
+                    // when the session does not have a start time.
                     SessionDetailRow(
                         label = "Duration",
                         value = duration ?: "Not available"
                     )
 
+                    // The completion timestamp only exists once the session has finished.
                     if (session.completedAt != null) {
                         SessionDetailRow(
                             label = "Completed",
@@ -256,6 +304,8 @@ fun DmSessionScreen(
                 }
             }
 
+            // Displays an operation error returned by the ViewModel.
+            // The error is shown separately from the session details.
             if (operationState.errorMessage != null) {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
@@ -271,15 +321,19 @@ fun DmSessionScreen(
                 }
             }
 
+            // Only allows the DM to complete a session that is currently in progress.
             if (session.status == SessionStatus.IN_PROGRESS) {
                 Button(
+                    // Opens the confirmation dialog rather than completing immediately.
                     onClick = {
                         showCompleteDialog = true
                     },
+                    // Prevents another completion request while an operation is processing.
                     enabled = !operationState.isProcessing,
                     modifier = Modifier.fillMaxWidth(),
                     colors = completeButtonColors
                 ) {
+                    // Displays progress feedback while the completion operation is running.
                     if (operationState.isProcessing) {
                         CircularProgressIndicator(
                             modifier = Modifier
@@ -297,6 +351,8 @@ fun DmSessionScreen(
                     }
                 }
             } else if (session.status == SessionStatus.COMPLETED) {
+                // Displays a confirmation message instead of the completion button
+                // when the session has already been completed.
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     color = MaterialTheme.colorScheme.tertiaryContainer,
@@ -314,8 +370,11 @@ fun DmSessionScreen(
         }
     }
 
+    // Shows a confirmation dialog before completing the session.
+    // This gives the DM a chance to cancel the action before it is submitted.
     if (showCompleteDialog) {
         AlertDialog(
+            // Prevents dismissal while the completion operation is processing.
             onDismissRequest = {
                 if (!operationState.isProcessing) {
                     showCompleteDialog = false
@@ -338,9 +397,14 @@ fun DmSessionScreen(
             },
             confirmButton = {
                 TextButton(
+                    // Prevents confirming while another completion operation is running.
                     enabled = !operationState.isProcessing,
                     onClick = {
+                        // Invokes the callback supplied by the parent screen.
+                        // The ViewModel or parent handles the actual completion operation.
                         onCompleteSession()
+
+                        // Closes the dialog after submitting the action.
                         showCompleteDialog = false
                     }
                 ) {
@@ -352,6 +416,7 @@ fun DmSessionScreen(
             },
             dismissButton = {
                 TextButton(
+                    // The cancel action is also disabled during processing.
                     enabled = !operationState.isProcessing,
                     onClick = {
                         showCompleteDialog = false
@@ -367,6 +432,12 @@ fun DmSessionScreen(
     }
 }
 
+/**
+ * Displays one piece of session information as a label/value row.
+ *
+ * Reusing this composable keeps the scheduled time, start time,
+ * duration and completion time rows consistent.
+ */
 @Composable
 private fun SessionDetailRow(
     label: String,
@@ -377,14 +448,17 @@ private fun SessionDetailRow(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.Top
     ) {
+        // Displays the name of the detail using the secondary text colour.
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
+        // Adds spacing between the label and its value.
         Spacer(modifier = Modifier.width(16.dp))
 
+        // Displays the detail value with slightly stronger text emphasis.
         Text(
             text = value,
             style = MaterialTheme.typography.bodyMedium,

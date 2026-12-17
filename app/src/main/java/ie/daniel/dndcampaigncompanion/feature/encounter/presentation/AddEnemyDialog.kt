@@ -22,16 +22,30 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 
+/**
+ * Displays a dialog allowing the Dungeon Master to add a custom enemy
+ * to the current encounter.
+ *
+ * The dialog collects the enemy's name, hit points and six ability scores.
+ * It validates the entered values before passing them to the onAdd callback.
+ *
+ * isSaving is controlled by the parent screen or ViewModel so the dialog
+ * can disable its buttons while the enemy is being saved.
+ */
 @Composable
 fun AddEnemyDialog(
     isSaving: Boolean,
     onDismiss: () -> Unit,
     onAdd: (String, Int, Int, Int, Int, Int, Int, Int) -> Unit
 ) {
+    // rememberSaveable retains the form values across configuration changes,
+    // such as device rotation, while the dialog remains part of the UI.
     var name by rememberSaveable {
         mutableStateOf("")
     }
 
+    // Store numeric input as Strings because text fields can temporarily
+    // contain empty or incomplete values while the user is typing.
     var hpText by rememberSaveable {
         mutableStateOf("10")
     }
@@ -61,6 +75,8 @@ fun AddEnemyDialog(
         mutableStateOf("10")
     }
 
+    // Convert the ability score text values to integers.
+    // toIntOrNull() returns null if a value is empty or cannot be parsed.
     val strength = strengthText.toIntOrNull()
     val dexterity = dexterityText.toIntOrNull()
     val constitution = constitutionText.toIntOrNull()
@@ -68,7 +84,8 @@ fun AddEnemyDialog(
     val wisdom = wisdomText.toIntOrNull()
     val charisma = charismaText.toIntOrNull()
 
-    // All ability scores must be valid D&D scores between 1 and 30.
+    // All six ability scores must be valid D&D scores between 1 and 30.
+    // all() returns true only when every score passes the validation.
     val abilityScoresAreValid = listOf(
         strength,
         dexterity,
@@ -79,6 +96,7 @@ fun AddEnemyDialog(
     ).all { it != null && it in 1..30 }
 
     AlertDialog(
+        // Clicking outside the dialog or pressing Back requests dismissal.
         onDismissRequest = onDismiss,
         title = {
             Text(
@@ -96,6 +114,8 @@ fun AddEnemyDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                // ENEMY NAME
+                // The name is entered as text and displayed on a single line.
                 OutlinedTextField(
                     value = name,
                     onValueChange = {
@@ -107,6 +127,8 @@ fun AddEnemyDialog(
                     singleLine = true
                 )
 
+                // HIT POINTS
+                // Keep the value as text while editing, but allow only digits.
                 OutlinedTextField(
                     value = hpText,
                     onValueChange = {
@@ -121,6 +143,7 @@ fun AddEnemyDialog(
                     )
                 )
 
+                // ABILITY SCORES
                 Text(
                     text = "Ability Scores",
                     style = MaterialTheme.typography.titleSmall,
@@ -128,6 +151,8 @@ fun AddEnemyDialog(
                     color = MaterialTheme.colorScheme.secondary
                 )
 
+                // Display two ability score fields per row.
+                // Each field uses weight(1f) to share the available row width.
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -182,6 +207,7 @@ fun AddEnemyDialog(
                     )
                 }
 
+                // Inform the user of the valid range for ability scores.
                 Text(
                     text = "Ability scores must be between 1 and 30.",
                     style = MaterialTheme.typography.bodySmall,
@@ -190,12 +216,18 @@ fun AddEnemyDialog(
             }
         },
         confirmButton = {
+            // Prevent submission unless the name, HP and all ability scores
+            // are valid, and prevent repeated submissions while saving.
             TextButton(
                 enabled = name.isNotBlank() &&
                         (hpText.toIntOrNull() ?: 0) > 0 &&
                         abilityScoresAreValid &&
                         !isSaving,
                 onClick = {
+                    // Convert the validated input to the values expected by the callback.
+                    // trim() removes leading and trailing spaces from the enemy name.
+                    // The non-null assertions are safe here because the button is
+                    // disabled unless all ability scores have passed validation.
                     onAdd(
                         name.trim(),
                         hpText.toInt(),
@@ -208,6 +240,7 @@ fun AddEnemyDialog(
                     )
                 }
             ) {
+                // Show progress text while the parent is saving the enemy.
                 Text(
                     text = if (isSaving) "Adding..." else "Add Enemy",
                     color = MaterialTheme.colorScheme.secondary
@@ -215,6 +248,7 @@ fun AddEnemyDialog(
             }
         },
         dismissButton = {
+            // Disable cancellation while the save operation is in progress.
             TextButton(
                 enabled = !isSaving,
                 onClick = onDismiss
@@ -228,6 +262,12 @@ fun AddEnemyDialog(
     )
 }
 
+/**
+ * Reusable numeric text field for a D&D ability score.
+ *
+ * Receives its current value and change callback from the parent dialog,
+ * keeping the actual form state managed in AddEnemyDialog.
+ */
 @Composable
 fun AbilityScoreField(
     label: String,
@@ -238,6 +278,8 @@ fun AbilityScoreField(
     OutlinedTextField(
         value = value,
         onValueChange = {
+            // Filter out non-digit characters before passing the new value
+            // back to the parent dialog.
             onValueChange(it.filter(Char::isDigit))
         },
         modifier = modifier,

@@ -12,6 +12,9 @@ import ie.daniel.dndcampaigncompanion.data.local.entity.PhotoSource
  * Room does not store enum values directly, so these converters allow the
  * campaign roles, campaign statuses and session statuses to be saved as text.
  * When reading data back, the Strings are converted into their original enum values.
+ *
+ * Room automatically uses these converters when reading and writing
+ * entity properties of the matching enum types.
  */
 class Converters {
 

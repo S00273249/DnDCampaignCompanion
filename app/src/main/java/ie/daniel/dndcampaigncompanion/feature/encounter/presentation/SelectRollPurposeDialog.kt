@@ -19,16 +19,31 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
+/**
+ * Dialog allowing the user to record the purpose of a combatant's dice roll.
+ *
+ * Some roll purposes require an additional ability selection, so the dialog
+ * presents a second step when necessary.
+ *
+ * @param combatantName Name of the combatant making the roll.
+ * @param onDismiss Callback used when the dialog is cancelled or dismissed.
+ * @param onRollPurposeSelected Returns the selected roll purpose and optional
+ * ability to the calling screen.
+ */
 @Composable
 fun SelectRollPurposeDialog(
     combatantName: String,
     onDismiss: () -> Unit,
     onRollPurposeSelected: (String, String?) -> Unit
 ) {
+    // Stores the selected purpose while the dialog is open.
+    // rememberSaveable preserves this selection across configuration changes.
+    // A null value means the user is still choosing the initial roll purpose.
     var selectedPurpose by rememberSaveable {
         mutableStateOf<String?>(null)
     }
 
+    // Roll purposes that can be recorded in encounter history.
     val rollPurposes = listOf(
         "Attack Roll",
         "Damage Roll",
@@ -38,6 +53,7 @@ fun SelectRollPurposeDialog(
         "Other"
     )
 
+    // Abilities available when the selected roll purpose requires one.
     val abilities = listOf(
         "STR",
         "DEX",
@@ -48,8 +64,10 @@ fun SelectRollPurposeDialog(
     )
 
     AlertDialog(
+        // Handles dismissal through the dialog's normal dismissal mechanism.
         onDismissRequest = onDismiss,
         title = {
+            // The title changes to the selected purpose during the second step.
             Text(
                 text = if (selectedPurpose == null) {
                     "Select Roll Purpose"
@@ -68,6 +86,7 @@ fun SelectRollPurposeDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
+                // First step: choose what the combatant is rolling for.
                 if (selectedPurpose == null) {
                     Text(
                         text = "Rolling for $combatantName",
@@ -78,13 +97,18 @@ fun SelectRollPurposeDialog(
                     rollPurposes.forEach { purpose ->
                         TextButton(
                             onClick = {
+                                // These purposes require the user to select
+                                // which ability is involved before completing.
                                 if (
                                     purpose == "Attack Roll" ||
                                     purpose == "Ability Check" ||
                                     purpose == "Saving Throw"
                                 ) {
+                                    // Store the purpose and show the ability options.
                                     selectedPurpose = purpose
                                 } else {
+                                    // These purposes do not require an ability.
+                                    // Return the selection immediately.
                                     onRollPurposeSelected(purpose, null)
                                 }
                             },
@@ -98,6 +122,7 @@ fun SelectRollPurposeDialog(
                         }
                     }
                 } else {
+                    // Second step: select the ability associated with the roll.
                     Text(
                         text = "Select an ability:",
                         style = MaterialTheme.typography.bodyMedium,
@@ -107,6 +132,7 @@ fun SelectRollPurposeDialog(
                     abilities.forEach { ability ->
                         TextButton(
                             onClick = {
+                                // Return both the original purpose and selected ability.
                                 onRollPurposeSelected(
                                     selectedPurpose!!,
                                     ability
@@ -122,6 +148,7 @@ fun SelectRollPurposeDialog(
                         }
                     }
 
+                    // Return to the purpose list without closing the dialog.
                     TextButton(
                         onClick = {
                             selectedPurpose = null
@@ -135,6 +162,8 @@ fun SelectRollPurposeDialog(
                 }
             }
         },
+        // No separate confirm button is needed because selecting an option
+        // completes the choice and invokes the callback immediately.
         confirmButton = {},
         dismissButton = {
             TextButton(

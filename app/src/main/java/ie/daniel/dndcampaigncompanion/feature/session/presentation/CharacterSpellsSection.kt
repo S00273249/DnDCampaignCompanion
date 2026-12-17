@@ -24,17 +24,26 @@ import ie.daniel.dndcampaigncompanion.ui.theme.themedAccentColor
 import ie.daniel.dndcampaigncompanion.ui.theme.themedCardContainerColor
 import ie.daniel.dndcampaigncompanion.ui.theme.themedCardOutlineColor
 
+/**
+ * Displays the spells belonging to a character's campaign assignment.
+ *
+ * Allows the user to add new spells, edit existing spells or delete them.
+ * The ViewModel handles the database operations, while this composable
+ * manages the UI state for opening and configuring the spell dialog.
+ */
 @Composable
 fun CharacterSpellsSection(
     spells: List<CampaignCharacterSpellEntity>,
     viewModel: CharacterViewModel
 ) {
-    // Stores the spell currently being edited. A null value means a new spell is being added.
+    // Stores the spell currently being edited.
+    // A null value means the dialog will be used to create a new spell.
     var selectedSpell by remember {
         mutableStateOf<CampaignCharacterSpellEntity?>(null)
     }
 
     // Controls whether the add/edit spell dialog is visible.
+    // The dialog is only added to the UI when this value is true.
     var showSpellDialog by remember {
         mutableStateOf(false)
     }
@@ -42,6 +51,7 @@ fun CharacterSpellsSection(
     Column(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
+        // Displays the section heading and the action to add a new spell.
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
@@ -73,7 +83,7 @@ fun CharacterSpellsSection(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         } else {
-            // Creates a separate themed card for every spell.
+            // Creates a separate themed card for every spell in the supplied list.
             spells.forEach { spell ->
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -92,6 +102,7 @@ fun CharacterSpellsSection(
                             .padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
+                        // Displays the spell's name as the main heading.
                         Text(
                             text = spell.name,
                             style = MaterialTheme.typography.titleMedium,
@@ -99,6 +110,7 @@ fun CharacterSpellsSection(
                         )
 
                         // Only displays a description when one has been provided.
+                        // takeIf skips blank descriptions, and let displays the remaining text.
                         spell.description
                             ?.takeIf { it.isNotBlank() }
                             ?.let {
@@ -109,6 +121,7 @@ fun CharacterSpellsSection(
                                 )
                             }
 
+                        // Places the edit and delete actions at the end of the card.
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.End
@@ -127,6 +140,7 @@ fun CharacterSpellsSection(
                             }
 
                             // Asks the ViewModel to remove this spell.
+                            // The ViewModel is responsible for handling the database operation.
                             TextButton(
                                 onClick = {
                                     viewModel.deleteSpell(spell)
@@ -149,16 +163,18 @@ fun CharacterSpellsSection(
         SpellDialog(
             existingSpell = selectedSpell,
             onDismiss = {
+                // Hides the dialog without saving any changes.
                 showSpellDialog = false
             },
             onSave = { name, description ->
                 val existing = selectedSpell
 
                 if (existing == null) {
-                    // Creates a new spell when nothing was selected.
+                    // Creates a new spell when nothing was selected for editing.
                     viewModel.addSpell(name, description)
                 } else {
-                    // Updates the selected spell while keeping its existing database ID.
+                    // Updates the selected spell while keeping its existing database ID
+                    // and any other entity fields not being edited in this dialog.
                     viewModel.updateSpell(
                         existing.copy(
                             name = name,
@@ -167,6 +183,7 @@ fun CharacterSpellsSection(
                     )
                 }
 
+                // Closes the dialog after submitting the add or update operation.
                 showSpellDialog = false
             }
         )

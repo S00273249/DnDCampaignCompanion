@@ -53,8 +53,12 @@ fun ThemeSettingsScreen(
     // The selected option updates automatically when the preference changes.
     val themePreference by viewModel.themePreference.collectAsState()
 
+    // Determines whether the current Material theme is light or dark
+    // so the appropriate background texture can be displayed.
     val isLightTheme = MaterialTheme.colorScheme.background.luminance() > 0.5f
 
+    // Scaffold provides the screen's layout structure and content padding.
+    // A transparent container allows the background image to remain visible.
     Scaffold(
         containerColor = androidx.compose.ui.graphics.Color.Transparent
     ) { innerPadding ->
@@ -109,6 +113,8 @@ fun ThemeSettingsScreen(
                         description = "Automatically switches between light and dark themes based on the surrounding light.",
                         selected = themePreference == ThemePreference.AUTOMATIC,
                         onClick = {
+                            // Updates the preference through the ViewModel.
+                            // The ViewModel handles saving it to DataStore.
                             viewModel.setThemePreference(ThemePreference.AUTOMATIC)
                         }
                     )
@@ -161,6 +167,9 @@ fun ThemeSettingsScreen(
  *
  * The entire card is clickable, allowing users to select
  * an option without needing to tap directly on the radio button.
+ *
+ * Receives the selected state and click callback from the parent screen,
+ * keeping the saved preference managed by the ViewModel.
  */
 @Composable
 private fun ThemePreferenceOption(
@@ -169,6 +178,8 @@ private fun ThemePreferenceOption(
     selected: Boolean,
     onClick: () -> Unit
 ) {
+    // Uses shared theme helpers so the card's appearance
+    // remains consistent with other screens in light and dark mode.
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -181,6 +192,8 @@ private fun ThemePreferenceOption(
             themedCardOutlineColor()
         )
     ) {
+        // Places the descriptive text on the left and the radio
+        // button on the right, keeping the option easy to select.
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -189,6 +202,8 @@ private fun ThemePreferenceOption(
             verticalAlignment = Alignment.CenterVertically
         ) {
             // Displays the option title and its explanation.
+            // weight(1f) allows the text to use the available width
+            // while leaving space for the radio button.
             Column(
                 modifier = Modifier.weight(1f)
             ) {
@@ -198,6 +213,7 @@ private fun ThemePreferenceOption(
                     color = themedAccentColor()
                 )
 
+                // Adds a small gap between the title and description.
                 Spacer(modifier = Modifier.height(4.dp))
 
                 Text(
@@ -208,6 +224,7 @@ private fun ThemePreferenceOption(
             }
 
             // Indicates which theme preference is currently selected.
+            // Clicking it invokes the same callback as clicking the card.
             RadioButton(
                 selected = selected,
                 onClick = onClick

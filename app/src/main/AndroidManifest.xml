@@ -1,18 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Allows the application to access the device camera. -->
+    <!-- Allows the application to access the device camera.
+         Android still requires runtime permission approval before camera use. -->
     <uses-permission android:name="android.permission.CAMERA" />
 
-    <!-- Allows the application to display notifications on Android 13+. -->
+    <!-- Allows the application to display notifications on Android 13+.
+         The user must also grant notification permission at runtime on supported versions. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
-    <!-- Allows installation on devices without camera hardware. -->
+    <!-- Declares that the application uses camera functionality.
+         required="false" allows installation on devices without camera hardware.
+         The app can still be installed, although camera features may be unavailable. -->
     <uses-feature
         android:name="android.hardware.camera"
         android:required="false" />
 
+    <!-- Defines the application-wide configuration and components.
+         Settings declared here apply to the application unless overridden
+         by an individual component such as an Activity. -->
     <application
         android:name=".DndCampaignApplication"
         android:allowBackup="true"
@@ -24,13 +30,21 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.DnDCampaignCompanion">
 
+        <!-- Android creates this custom Application class when the application
+             process starts. It initialises shared dependencies and services. -->
+
+        <!-- Declares MainActivity as an Activity within the application.
+             MainActivity is the entry point for the Jetpack Compose interface.
+             It inherits the application label unless a different one is specified. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:label="@string/app_name"
             android:theme="@style/Theme.DnDCampaignCompanion"
             android:windowSoftInputMode="adjustResize">
 
+            <!-- Identifies MainActivity as the application's launcher screen.
+                 MAIN indicates the main entry point.
+                 LAUNCHER makes the activity available from the device launcher. -->
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -38,15 +52,28 @@
 
         </activity>
 
+        <!-- Registers Android's FileProvider.
+             This allows the application to share files securely using content URIs
+             instead of exposing raw filesystem paths.
+
+             The provider is used for controlled file access, such as sharing
+             or opening files through other Android components. -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
             android:exported="false"
             android:grantUriPermissions="true">
+
+            <!-- Specifies the XML resource defining which filesystem locations
+                 the FileProvider is allowed to expose.
+
+                 The authority uniquely identifies this provider within the device.
+                 ${applicationId} is replaced with the application's ID during build. -->
             <meta-data
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+
     </application>
 
 </manifest>

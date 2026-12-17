@@ -44,6 +44,15 @@ import ie.daniel.dndcampaigncompanion.ui.theme.themedCardOutlineColor
 import ie.daniel.dndcampaigncompanion.ui.theme.themedPrimaryActionColor
 import ie.daniel.dndcampaigncompanion.ui.theme.themedPrimaryActionContentColor
 
+/**
+ * Displays the dice configuration screen.
+ *
+ * The user can select dice types and quantities, adjust a modifier,
+ * view the total dice count and confirm the configuration before rolling.
+ *
+ * The ViewModel owns the configuration state. This composable displays
+ * the current values and sends user changes back through callbacks.
+ */
 @Composable
 fun DiceSelectionContent(
     modifier: Modifier = Modifier,
@@ -56,10 +65,14 @@ fun DiceSelectionContent(
     onClearSelection: () -> Unit,
     onConfirmSelection: () -> Unit
 ) {
+    // Build a list containing only dice types with a quantity greater than zero.
+    // This is used to display the currently selected dice and enable the Clear button.
     val selectedDice = DiceType.entries.filter {
         (diceQuantities[it] ?: 0) > 0
     }
 
+    // Detect the current theme using the background colour's luminance.
+    // The corresponding artwork is used as the screen background.
     val isLightTheme = MaterialTheme.colorScheme.background.luminance() > 0.5f
 
     val backgroundImage = if (isLightTheme) {
@@ -68,12 +81,15 @@ fun DiceSelectionContent(
         R.drawable.ember_leather_background
     }
 
+    // Retrieve colours from the shared theme helpers so this screen
+    // remains consistent with the rest of the application in light and dark mode.
     val accentColor = themedAccentColor()
     val cardColor = themedCardContainerColor()
     val cardOutline = themedCardOutlineColor()
     val primaryActionColor = themedPrimaryActionColor()
     val primaryActionContentColor = themedPrimaryActionContentColor()
 
+    // Box allows the background image to sit behind the interactive screen content.
     Box(
         modifier = modifier.fillMaxSize()
     ) {
@@ -98,6 +114,8 @@ fun DiceSelectionContent(
                 ),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
+            // SCREEN HEADING
+            // Displays the Dice Roller title and a decorative divider.
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.fillMaxWidth()
@@ -125,6 +143,7 @@ fun DiceSelectionContent(
 
                 Spacer(Modifier.height(2.dp))
 
+                // A horizontal gradient fades at both ends while highlighting the centre.
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -143,6 +162,7 @@ fun DiceSelectionContent(
                 )
             }
 
+            // DICE TYPE SELECTION
             Text(
                 text = "Select Dice",
                 color = accentColor,
@@ -152,14 +172,18 @@ fun DiceSelectionContent(
                 textAlign = TextAlign.Center
             )
 
+            // Divide the available dice types into rows of four.
+            // Each tile receives equal width so the grid adapts to the screen size.
             DiceType.entries.chunked(4).forEach { diceRow ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     diceRow.forEach { diceType ->
+                        // Look up the current quantity, using zero if this die is not selected.
                         val quantity = diceQuantities[diceType] ?: 0
 
+                        // Selecting a tile adds one die of that type.
                         DiceTypeTile(
                             diceType = diceType,
                             selected = quantity > 0,
@@ -175,6 +199,7 @@ fun DiceSelectionContent(
                         )
                     }
 
+                    // Fill unused positions in the final row to keep the grid aligned.
                     repeat(4 - diceRow.size) {
                         Spacer(
                             modifier = Modifier
@@ -185,6 +210,8 @@ fun DiceSelectionContent(
                 }
             }
 
+            // SELECTED DICE
+            // Displays the current selection and provides a shortcut to clear it.
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -197,6 +224,7 @@ fun DiceSelectionContent(
                     fontWeight = FontWeight.SemiBold
                 )
 
+                // Clear is disabled when there are no selected dice.
                 TextButton(
                     onClick = onClearSelection,
                     enabled = selectedDice.isNotEmpty()
@@ -214,6 +242,8 @@ fun DiceSelectionContent(
                 }
             }
 
+            // Surface provides the background, rounded shape and border
+            // for the selected dice controls.
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 color = cardColor,
@@ -227,6 +257,7 @@ fun DiceSelectionContent(
                     ),
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
+                    // Show an instruction when the selection is empty.
                     if (selectedDice.isEmpty()) {
                         Text(
                             text = "Tap a die above to add it",
@@ -238,6 +269,9 @@ fun DiceSelectionContent(
                             textAlign = TextAlign.Center
                         )
                     } else {
+                        // Display selected dice in rows of four.
+                        // Each row contains the die type, decrement button,
+                        // current quantity and increment button.
                         selectedDice.chunked(4).forEach { selectedRow ->
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -246,6 +280,7 @@ fun DiceSelectionContent(
                                 selectedRow.forEach { diceType ->
                                     val quantity = diceQuantities[diceType] ?: 0
 
+                                    // Each selected die entry shares the row's available width.
                                     Row(
                                         modifier = Modifier.weight(1f),
                                         verticalAlignment = Alignment.CenterVertically,
@@ -258,6 +293,8 @@ fun DiceSelectionContent(
                                             fontWeight = FontWeight.SemiBold
                                         )
 
+                                        // Decrease the quantity of this dice type by one.
+                                        // The ViewModel handles removing it when the quantity reaches zero.
                                         Text(
                                             text = "−",
                                             color = MaterialTheme.colorScheme.onSurface,
@@ -278,6 +315,7 @@ fun DiceSelectionContent(
                                             fontSize = 11.sp
                                         )
 
+                                        // Increase the quantity of this dice type by one.
                                         Text(
                                             text = "+",
                                             color = MaterialTheme.colorScheme.onSurface,
@@ -294,6 +332,7 @@ fun DiceSelectionContent(
                                     }
                                 }
 
+                                // Fill unused positions to keep shorter rows aligned.
                                 repeat(4 - selectedRow.size) {
                                     Spacer(Modifier.weight(1f))
                                 }
@@ -303,6 +342,8 @@ fun DiceSelectionContent(
                 }
             }
 
+            // ROLL MODIFIER
+            // Allows the user to apply a positive or negative value to the dice total.
             Text(
                 text = "Modifier",
                 color = accentColor,
@@ -326,6 +367,7 @@ fun DiceSelectionContent(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    // Decrease the current modifier by one.
                     QuantityButton(
                         label = "−",
                         onClick = {
@@ -333,6 +375,7 @@ fun DiceSelectionContent(
                         }
                     )
 
+                    // Display positive modifiers with an explicit '+' sign.
                     Text(
                         text = if (modifierValue > 0) {
                             "+$modifierValue"
@@ -344,6 +387,7 @@ fun DiceSelectionContent(
                         fontWeight = FontWeight.Bold
                     )
 
+                    // Increase the current modifier by one.
                     QuantityButton(
                         label = "+",
                         onClick = {
@@ -353,6 +397,8 @@ fun DiceSelectionContent(
                 }
             }
 
+            // Display the total number of selected dice.
+            // This value is calculated and supplied by the ViewModel.
             Text(
                 text = "Total dice: $totalDice",
                 color = MaterialTheme.colorScheme.onSurface,
@@ -361,6 +407,8 @@ fun DiceSelectionContent(
                 textAlign = TextAlign.Center
             )
 
+            // Confirm the configuration and move to the roll-ready stage.
+            // The button is disabled when no dice have been selected.
             Button(
                 onClick = onConfirmSelection,
                 enabled = canRoll,
@@ -387,6 +435,12 @@ fun DiceSelectionContent(
     }
 }
 
+/**
+ * Displays an individual dice type in the selection grid.
+ *
+ * Its appearance changes depending on whether that dice type
+ * currently has a quantity greater than zero.
+ */
 @Composable
 private fun DiceTypeTile(
     diceType: DiceType,
@@ -394,10 +448,13 @@ private fun DiceTypeTile(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
+    // Use shared theme colours for the tile's background, border and symbol.
     val accentColor = themedAccentColor()
     val cardColor = themedCardContainerColor()
     val cardOutline = themedCardOutlineColor()
 
+    // Selected dice receive a highlighted gradient using the theme's secondary colour.
+    // Unselected dice use a more neutral surface gradient.
     val background = if (selected) {
         Brush.verticalGradient(
             listOf(
@@ -414,9 +471,11 @@ private fun DiceTypeTile(
         )
     }
 
+    // The entire tile is clickable, allowing the user to add another die of this type.
     Column(
         modifier = modifier
             .background(background, RoundedCornerShape(10.dp))
+            // Selected tiles use a thicker accent border to make them stand out.
             .border(
                 width = if (selected) 2.dp else 1.dp,
                 color = if (selected) accentColor else cardOutline,
@@ -427,6 +486,7 @@ private fun DiceTypeTile(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
+        // Display a decorative symbol representing the dice shape.
         Text(
             text = diceSymbol(diceType),
             color = accentColor,
@@ -436,6 +496,7 @@ private fun DiceTypeTile(
 
         Spacer(Modifier.height(2.dp))
 
+        // Display the dice type, such as D4, D6 or D20.
         Text(
             text = diceType.displayName,
             color = accentColor,
@@ -445,12 +506,19 @@ private fun DiceTypeTile(
     }
 }
 
+/**
+ * Displays a reusable increment or decrement button.
+ *
+ * Used for changing the dice roll modifier.
+ */
 @Composable
 private fun QuantityButton(
     label: String,
     enabled: Boolean = true,
     onClick: () -> Unit
 ) {
+    // Surface provides the button's background, shape and outline.
+    // The clickable modifier respects the enabled flag.
     Surface(
         modifier = Modifier
             .size(width = 36.dp, height = 30.dp)
@@ -466,6 +534,7 @@ private fun QuantityButton(
             themedCardOutlineColor()
         )
     ) {
+        // Centre the button label within its fixed-size surface.
         Box(contentAlignment = Alignment.Center) {
             Text(
                 text = label,
@@ -481,6 +550,12 @@ private fun QuantityButton(
     }
 }
 
+/**
+ * Returns a decorative symbol for each dice type.
+ *
+ * This is a simple mapping used by the selection tiles.
+ * It does not affect the actual dice calculations.
+ */
 private fun diceSymbol(diceType: DiceType): String =
     when (diceType) {
         DiceType.D4 -> "△"

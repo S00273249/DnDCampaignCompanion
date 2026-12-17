@@ -35,16 +35,27 @@ import ie.daniel.dndcampaigncompanion.ui.theme.themedAccentColor
 import ie.daniel.dndcampaigncompanion.ui.theme.themedCardContainerColor
 import ie.daniel.dndcampaigncompanion.ui.theme.themedCardOutlineColor
 
+/**
+ * Displays the members of the current campaign.
+ *
+ * The screen receives its member data and click callback from its parent
+ * rather than loading data itself. This keeps it focused on displaying
+ * the party and responding to user interaction.
+ */
 @Composable
 fun PartyScreen(
     members: List<CampaignMemberUiItem>,
     onPlayerClick: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    // Count only members with the PLAYER role.
+    // The total campaign member count also includes the Dungeon Master.
     val playerCount = members.count {
         it.membership.role == CampaignRole.PLAYER
     }
 
+    // Use the background colour's luminance to determine which
+    // decorative background texture suits the current theme.
     val isLightTheme = MaterialTheme.colorScheme.background.luminance() > 0.5f
 
     val backgroundTexture = if (isLightTheme) {
@@ -53,6 +64,7 @@ fun PartyScreen(
         R.drawable.ember_leather_background
     }
 
+    // Box allows the background image to sit behind the screen content.
     Box(
         modifier = modifier.fillMaxSize()
     ) {
@@ -69,6 +81,7 @@ fun PartyScreen(
                 .padding(vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            // Screen heading and a summary of the campaign membership.
             Column(
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
@@ -86,6 +99,7 @@ fun PartyScreen(
                 )
             }
 
+            // Display a placeholder card when the campaign has no members.
             if (members.isEmpty()) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -106,10 +120,14 @@ fun PartyScreen(
                     )
                 }
             } else {
+                // LazyColumn only composes the list items currently needed
+                // on screen, which is more efficient for larger lists.
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    // Membership ID provides a stable key for each list item.
+                    // This helps Compose track items when the list changes.
                     items(
                         items = members,
                         key = { it.membership.id }
@@ -117,6 +135,8 @@ fun PartyScreen(
                         PartyMemberCard(
                             member = member,
                             onClick = {
+                                // Pass the selected member's user ID to the
+                                // parent so it can navigate to their character.
                                 onPlayerClick(member.membership.userId)
                             }
                         )
@@ -127,23 +147,37 @@ fun PartyScreen(
     }
 }
 
+/**
+ * Displays an individual campaign member and their assigned character.
+ *
+ * A player card can be clicked to view their character when one is assigned.
+ * Dungeon Master cards and players without characters are not clickable.
+ */
 @Composable
 private fun PartyMemberCard(
     member: CampaignMemberUiItem,
     onClick: () -> Unit
 ) {
+    // Provide a fallback username if profile information is unavailable.
     val username = member.profile?.username ?: "Unknown Profile"
+
     val character = member.character
+
+    // The campaign role determines the member's label and colour styling.
     val isDungeonMaster = member.membership.role == CampaignRole.DM
 
+    // Only regular players with an assigned character can open the card.
     val canOpenCharacter = !isDungeonMaster && character != null
 
+    // Used to choose suitable avatar colours for the current theme.
     val isLightTheme = MaterialTheme.colorScheme.background.luminance() > 0.5f
 
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .then(
+                // Add clickable behaviour only when a character can be viewed.
+                // Otherwise, the card remains a display-only item.
                 if (canOpenCharacter) {
                     Modifier.clickable(onClick = onClick)
                 } else {
@@ -166,6 +200,8 @@ private fun PartyMemberCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            // Circular avatar uses the first letter of the username.
+            // Dungeon Masters receive a distinct tertiary colour.
             Surface(
                 modifier = Modifier.size(48.dp),
                 shape = CircleShape,
@@ -195,6 +231,8 @@ private fun PartyMemberCard(
                 }
             }
 
+            // weight(1f) allows the text column to occupy the remaining
+            // horizontal space alongside the fixed-size avatar.
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -209,6 +247,7 @@ private fun PartyMemberCard(
                         fontWeight = FontWeight.SemiBold
                     )
 
+                    // Role badge visually distinguishes the DM from players.
                     Surface(
                         shape = RoundedCornerShape(6.dp),
                         color = if (isDungeonMaster) {
@@ -238,6 +277,7 @@ private fun PartyMemberCard(
                     }
                 }
 
+                // Show the assigned character's name and details when present.
                 if (character != null) {
                     Text(
                         text = character.name,
@@ -245,20 +285,23 @@ private fun PartyMemberCard(
                         fontWeight = FontWeight.Medium
                     )
 
-                    val characterDescription = listOfNotNull(
+                    // Build a description using whichever optional character
+                    // details are available, separated by bullet characters.
+                    listOfNotNull(
                         character.species,
                         character.characterClass,
                         character.subclass
-                    ).joinToString(" • ")
-
-                    if (characterDescription.isNotBlank()) {
-                        Text(
-                            text = characterDescription,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                    ).joinToString(" • ").let { characterDescription ->
+                        if (characterDescription.isNotBlank()) {
+                            Text(
+                                text = characterDescription,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 } else {
+                    // Explain why there is no character information to show.
                     Text(
                         text = if (isDungeonMaster) {
                             "Dungeon Master"
@@ -270,6 +313,7 @@ private fun PartyMemberCard(
                     )
                 }
 
+                // Only show the navigation hint when the card is clickable.
                 if (canOpenCharacter) {
                     Text(
                         text = "View character →",

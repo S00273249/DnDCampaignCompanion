@@ -39,8 +39,9 @@ import ie.daniel.dndcampaigncompanion.ui.theme.themedPrimaryActionContentColor
 /**
  * Displays the campaigns associated with the currently selected profile.
  *
- * Shows the user's role and campaign information, and provides navigation
- * to campaign details, character management and profile management.
+ * Observes campaign and profile state from their ViewModels.
+ * Shows the active profile, campaign list and navigation actions.
+ * Campaign selection is passed to the navigation layer through a callback.
  */
 @Composable
 fun CampaignsScreen(
@@ -53,13 +54,20 @@ fun CampaignsScreen(
     onManageNotifications: () -> Unit,
     onManageThemePreference: () -> Unit
 ) {
+    // Collect the ViewModel state as Compose state.
+    // The screen automatically recomposes when either state changes.
     val campaignState by campaignViewModel.uiState.collectAsState()
     val profileState by profileViewModel.uiState.collectAsState()
 
+    // Find the profile currently selected in the campaign state.
+    // This lets the screen display which user is currently playing.
     val activeProfile = profileState.profiles.find {
         it.id == campaignState.activeProfileId
     }
 
+    // Determine which background artwork matches the current theme.
+    // Luminance helps distinguish the light parchment theme
+    // from the darker leather theme.
     val isLightTheme = MaterialTheme.colorScheme.background.luminance() > 0.5f
 
     val backgroundImage = if (isLightTheme) {
@@ -68,6 +76,8 @@ fun CampaignsScreen(
         R.drawable.ember_leather_background
     }
 
+    // The Box allows the background image to fill the screen
+    // while the campaign content is displayed on top of it.
     Box(
         modifier = Modifier.fillMaxSize()
     ) {
@@ -82,14 +92,16 @@ fun CampaignsScreen(
             contentScale = ContentScale.Crop
         )
 
-        // Makes the entire screen scrollable, including the heading and action buttons.
+        // LazyColumn makes the entire screen scrollable.
+        // Items are created as needed rather than rendering every
+        // campaign and action button at once.
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Displays the screen heading at the top of the scrollable content.
+            // Displays the screen heading at the top of the list.
             item {
                 Text(
                     text = "Campaigns",
@@ -98,7 +110,8 @@ fun CampaignsScreen(
                 )
             }
 
-            // Displays the currently selected profile above the campaign list.
+            // Display the active profile so the user knows
+            // which profile's campaigns they are viewing.
             if (activeProfile != null) {
                 item {
                     Text(
@@ -109,9 +122,12 @@ fun CampaignsScreen(
                 }
             }
 
+            // Choose what to display based on the campaign loading state
+            // and whether the profile has any associated campaigns.
             when {
                 campaignState.isLoading -> {
-                    // Displays a loading indicator while campaign information is being retrieved.
+                    // Show a progress indicator while campaign data
+                    // is being retrieved by the ViewModel.
                     item {
                         Column(
                             modifier = Modifier.fillMaxWidth(),
@@ -129,7 +145,8 @@ fun CampaignsScreen(
                 }
 
                 campaignState.campaigns.isEmpty() -> {
-                    // Displays a message when the profile has not joined any campaigns.
+                    // Inform the user when there are no campaigns
+                    // to display for the currently selected profile.
                     item {
                         Column(
                             modifier = Modifier.fillMaxWidth(),
@@ -152,12 +169,16 @@ fun CampaignsScreen(
                 }
 
                 else -> {
-                    // Displays each campaign as a selectable card in the scrollable list.
+                    // Render each campaign as a card.
+                    // The campaign ID is used as a stable key so Compose
+                    // can track individual items when the list changes.
                     items(
                         items = campaignState.campaigns,
                         key = { item -> item.campaign.id }
                     ) { item ->
                         Card(
+                            // Clicking a campaign passes its ID to the
+                            // navigation callback to open its details.
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable {
@@ -171,30 +192,40 @@ fun CampaignsScreen(
                                 color = themedCardOutlineColor()
                             )
                         ) {
+                            // Arrange the campaign information vertically
+                            // inside the card with consistent spacing.
                             Column(
                                 modifier = Modifier.padding(16.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
+                                // Campaign name is the main heading
+                                // within each selectable card.
                                 Text(
                                     text = item.campaign.name,
                                     style = MaterialTheme.typography.titleMedium,
                                     color = themedAccentColor()
                                 )
 
+                                // Display the role of the active profile
+                                // within this particular campaign.
                                 Text(
                                     text = "Role: ${item.membership.role.name}",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = themedAccentColor()
                                 )
 
+                                // Display the campaign's current status.
                                 Text(
                                     text = "Status: ${item.campaign.status.name}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
 
+                                // Campaign descriptions are optional.
+                                // Only display this text when a description exists.
                                 item.campaign.description?.let { description ->
-                                    // Uses a theme-aware colour so user-provided campaign descriptions remain readable.
+                                    // Use a theme-aware colour so descriptions
+                                    // remain readable in both light and dark modes.
                                     Text(
                                         text = description,
                                         style = MaterialTheme.typography.bodyMedium,
@@ -202,6 +233,8 @@ fun CampaignsScreen(
                                     )
                                 }
 
+                                // Indicates that the card can be tapped
+                                // to open the campaign details screen.
                                 Text(
                                     text = "Tap to view campaign",
                                     style = MaterialTheme.typography.labelMedium,
@@ -213,7 +246,8 @@ fun CampaignsScreen(
                 }
             }
 
-            // Places all action buttons after the campaign list so they scroll with the rest of the screen.
+            // Action buttons are LazyColumn items too, so they remain
+            // part of the scrollable screen below the campaign list.
             item {
                 CampaignActionButton(
                     text = "Create Campaign",
@@ -255,7 +289,10 @@ fun CampaignsScreen(
 /**
  * Displays a campaign screen action button using the shared theme colours.
  *
- * Allows the same button styling to be reused throughout the screen.
+ * Extracting the button into a separate composable avoids repeating
+ * the same styling and layout code for every action.
+ *
+ * The supplied callback determines what happens when the button is clicked.
  */
 @Composable
 private fun CampaignActionButton(

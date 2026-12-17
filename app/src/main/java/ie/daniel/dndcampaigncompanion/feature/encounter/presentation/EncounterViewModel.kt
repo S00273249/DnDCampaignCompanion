@@ -14,6 +14,15 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
+/**
+ * Holds all data and UI status required by the Encounter Tracker screen.
+ *
+ * The ViewModel exposes this state as a StateFlow so the UI can observe
+ * changes and automatically recompose when encounter data is updated.
+ *
+ * Default values represent an empty encounter tracker, with no active
+ * encounter, participants, history or ongoing operations.
+ */
 data class EncounterUiState(
     val encounters: List<EncounterEntity> = emptyList(),
     val activeEncounter: EncounterEntity? = null,
@@ -39,22 +48,33 @@ data class EncounterUiState(
  * manage combatants and control turn progression.
  *
  * It also observes encounter dice rolls through DiceRollRepository.
+ *
+ * The repositories handle data access, while this ViewModel coordinates
+ * operations and exposes the resulting state to the Compose UI.
  */
 class EncounterViewModel(
     private val encounterRepository: EncounterRepository,
     private val diceRollRepository: DiceRollRepository
 ) : ViewModel() {
 
+    // Mutable state is kept private so the UI cannot directly modify it.
+    // The ViewModel updates this value whenever data or UI status changes.
     private val _uiState = MutableStateFlow(EncounterUiState())
+
+    // Expose the state as a read-only StateFlow for UI observation.
+    // asStateFlow() prevents external code from accessing the mutable flow.
     val uiState: StateFlow<EncounterUiState> = _uiState.asStateFlow()
 
-    // Jobs allow previous session, encounter and history observations to be cancelled.
+    // Jobs allow individual Flow observations to be cancelled when
+    // switching sessions or encounters, preventing obsolete observations
+    // from continuing to update the current screen.
     private var encountersJob: Job? = null
     private var encounterJob: Job? = null
     private var combatantsJob: Job? = null
     private var encounterHistoryJob: Job? = null
 
     // Separate jobs are used for viewing completed encounters.
+    // Historical data is observed independently from the active encounter.
     private var historicalCombatantsJob: Job? = null
     private var historicalRollHistoryJob: Job? = null
 
@@ -70,6 +90,9 @@ class EncounterViewModel(
         dmUserId: String
     ) {
 
+        // Validate the required identifiers before attempting data access.
+        // Without them, the ViewModel cannot determine which session
+        // or DM's encounter data should be loaded.
         if (
             campaignId.isBlank() ||
             sessionId.isBlank() ||
@@ -82,6 +105,8 @@ class EncounterViewModel(
         }
 
         // Avoid restarting the observations when the same session is already loaded.
+        // This prevents unnecessary cancellation and reloading when the screen
+        // calls loadSession again with the same identifiers.
         if (
             _uiState.value.campaignId == campaignId &&
             _uiState.value.sessionId == sessionId &&
@@ -91,6 +116,8 @@ class EncounterViewModel(
             return
         }
 
+        // Cancel all observations belonging to the previously loaded session.
+        // Each job may be collecting a Flow from the database.
         encountersJob?.cancel()
         encounterJob?.cancel()
         combatantsJob?.cancel()
@@ -98,6 +125,8 @@ class EncounterViewModel(
         historicalCombatantsJob?.cancel()
         historicalRollHistoryJob?.cancel()
 
+        // Reset the state for the newly selected session.
+        // The identifiers are retained so later operations know the context.
         _uiState.value = EncounterUiState(
             isLoading = true,
             campaignId = campaignId,
@@ -106,9 +135,12 @@ class EncounterViewModel(
         )
 
         // Observes all encounters belonging to the selected session.
+        // Room-backed Flows can emit updated data whenever the database changes.
         encountersJob = viewModelScope.launch {
             try {
                 encounterRepository.getSessionEncounters(sessionId).collect { encounters ->
+                    // copy() updates only the supplied properties while
+                    // preserving the other values in the current UI state.
                     _uiState.value = _uiState.value.copy(
                         encounters = encounters,
                         isLoading = false,
@@ -116,8 +148,11 @@ class EncounterViewModel(
                     )
                 }
             } catch (exception: CancellationException) {
+                // Cancellation is expected when changing sessions or leaving
+                // the screen, so it must be propagated rather than treated as an error.
                 throw exception
             } catch (exception: Exception) {
+                // Report data loading errors through the state observed by the UI.
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
                     errorMessage = exception.message
@@ -127,15 +162,24 @@ class EncounterViewModel(
         }
 
         // Retrieves an existing active encounter for this session.
+        // This is a separate coroutine because the session list and active
+        // encounter are retrieved through different repository operations.
         viewModelScope.launch {
             try {
                 val activeEncounter =
                     encounterRepository.getActiveEncounter(sessionId)
 
+                // Only apply the result if this session is still selected.
+                // This prevents an older request from updating the state
+                // after the user has switched to a different session.
                 if (_uiState.value.sessionId == sessionId) {
                     if (activeEncounter != null) {
+                        // Start observing the existing encounter, its
+                        // participants and its dice history.
                         observeEncounter(activeEncounter.id)
                     } else {
+                        // No active encounter exists, so clear the active
+                        // encounter data while keeping the session loaded.
                         _uiState.value = _uiState.value.copy(
                             activeEncounter = null,
                             combatants = emptyList(),
@@ -163,15 +207,19 @@ class EncounterViewModel(
     fun openPreviousEncounter(encounter: EncounterEntity) {
 
         // Only completed encounters can be opened in historical view.
+        // Active encounters must continue to use the live tracker.
         if (encounter.isActive) {
             setError("An active encounter cannot be opened as historical data.")
             return
         }
 
         // Stops observing any previously selected historical encounter.
+        // This prevents its data from being mixed with the newly selected one.
         historicalCombatantsJob?.cancel()
         historicalRollHistoryJob?.cancel()
 
+        // Set the selected historical encounter and clear its previous data.
+        // The loading flag tells the UI that its saved details are being retrieved.
         _uiState.value = _uiState.value.copy(
             historicalEncounter = encounter,
             historicalCombatants = emptyList(),
@@ -181,6 +229,7 @@ class EncounterViewModel(
         )
 
         // Observes the participants saved for this encounter.
+        // The Flow allows the UI to receive any database updates automatically.
         historicalCombatantsJob = viewModelScope.launch {
             try {
                 encounterRepository.getEncounterCombatants(encounter.id)
@@ -202,6 +251,7 @@ class EncounterViewModel(
         }
 
         // Observes all dice rolls saved for this completed encounter.
+        // This runs independently from participant loading.
         historicalRollHistoryJob = viewModelScope.launch {
             try {
                 diceRollRepository.getEncounterDiceRolls(encounter.id)
@@ -227,12 +277,15 @@ class EncounterViewModel(
      * Closes the historical encounter view and clears its displayed data.
      */
     fun closeHistoricalEncounter() {
+        // Stop collecting historical data once the user leaves this view.
         historicalCombatantsJob?.cancel()
         historicalCombatantsJob = null
 
         historicalRollHistoryJob?.cancel()
         historicalRollHistoryJob = null
 
+        // Clear the selected historical encounter and its associated data.
+        // The normal active encounter state is left intact.
         _uiState.value = _uiState.value.copy(
             historicalEncounter = null,
             historicalCombatants = emptyList(),
@@ -251,11 +304,15 @@ class EncounterViewModel(
         onSuccess: () -> Unit = {}
     ) {
 
+        // Retrieve the current session context from the UI state.
+        // This avoids requiring the screen to pass these identifiers
+        // every time an encounter operation is performed.
         val currentState = _uiState.value
         val campaignId = currentState.campaignId
         val sessionId = currentState.sessionId
         val dmUserId = currentState.dmUserId
 
+        // An encounter must belong to a valid campaign, session and DM profile.
         if (
             campaignId.isNullOrBlank() ||
             sessionId.isNullOrBlank() ||
@@ -265,11 +322,14 @@ class EncounterViewModel(
             return
         }
 
+        // Prevent creation of an encounter without a meaningful name.
         if (name.isBlank()) {
             setError("Enter a name for the encounter.")
             return
         }
 
+        // Repository operations are suspend functions, so they run
+        // inside a coroutine rather than blocking the UI thread.
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(
                 isSaving = true,
@@ -277,6 +337,8 @@ class EncounterViewModel(
             )
 
             try {
+                // Create the encounter and optionally include campaign
+                // player characters through the repository.
                 val encounter = encounterRepository.createEncounter(
                     campaignId = campaignId,
                     sessionId = sessionId,
@@ -285,18 +347,24 @@ class EncounterViewModel(
                     addPlayerCharacters = addPlayerCharacters
                 )
 
+                // Creation has completed, so stop showing the saving state.
                 _uiState.value = _uiState.value.copy(
                     isSaving = false,
                     errorMessage = null
                 )
 
-                // Starts observing the newly created encounter.
+                // Start observing the newly created encounter so its
+                // details, participants and history appear in the tracker.
                 observeEncounter(encounter.id)
 
+                // Notify the UI that creation succeeded.
+                // The screen uses this callback to close its creation dialog.
                 onSuccess()
             } catch (exception: CancellationException) {
                 throw exception
             } catch (exception: Exception) {
+                // Keep the dialog available for correction or retry
+                // and display the operation failure in the screen state.
                 _uiState.value = _uiState.value.copy(
                     isSaving = false,
                     errorMessage = exception.message
@@ -311,10 +379,12 @@ class EncounterViewModel(
      */
     fun observeEncounter(encounterId: String) {
 
+        // Cancel observations from any previously selected active encounter.
         encounterJob?.cancel()
         combatantsJob?.cancel()
         encounterHistoryJob?.cancel()
 
+        // Reset encounter-specific UI values before loading the new data.
         _uiState.value = _uiState.value.copy(
             isLoading = true,
             errorMessage = null,
@@ -323,6 +393,7 @@ class EncounterViewModel(
         )
 
         // Observes changes to the encounter, including its current round and turn.
+        // Each new Flow value updates the active encounter in the UI state.
         encounterJob = viewModelScope.launch {
             try {
                 encounterRepository.observeEncounter(encounterId).collect { encounter ->
@@ -348,10 +419,13 @@ class EncounterViewModel(
                 encounterRepository.getEncounterCombatants(encounterId)
                     .collect { combatants ->
 
+                        // Read the currently selected combatant.
                         val selectedId = _uiState.value.selectedCombatantId
 
                         // Keeps the selected combatant if it still exists.
                         // Otherwise, the first combatant becomes selected.
+                        // This handles changes to the combatant list, such as
+                        // adding or removing participants.
                         val updatedSelection = if (
                             combatants.any { it.id == selectedId }
                         ) {
@@ -360,6 +434,7 @@ class EncounterViewModel(
                             combatants.firstOrNull()?.id
                         }
 
+                        // Update the participant list and maintain a valid selection.
                         _uiState.value = _uiState.value.copy(
                             combatants = combatants,
                             selectedCombatantId = updatedSelection,
@@ -402,10 +477,13 @@ class EncounterViewModel(
      * Selects a player or enemy in the encounter.
      */
     fun selectCombatant(combatantId: String) {
+        // Only allow selection of a combatant that exists in the current list.
+        // This prevents the UI state from storing an invalid combatant ID.
         if (_uiState.value.combatants.none { it.id == combatantId }) {
             return
         }
 
+        // Update the selected ID without changing the rest of the encounter state.
         _uiState.value = _uiState.value.copy(
             selectedCombatantId = combatantId
         )
@@ -427,6 +505,7 @@ class EncounterViewModel(
         onSuccess: () -> Unit = {}
     ) {
 
+        // The enemy must be attached to an existing active encounter.
         val encounterId = _uiState.value.activeEncounter?.id
 
         if (encounterId.isNullOrBlank()) {
@@ -441,6 +520,7 @@ class EncounterViewModel(
             )
 
             try {
+                // Delegate enemy creation and persistence to the repository.
                 val enemy = encounterRepository.addEnemy(
                     encounterId = encounterId,
                     name = name,
@@ -454,12 +534,15 @@ class EncounterViewModel(
                     charisma = charisma
                 )
 
+                // The enemy has been created successfully.
+                // Select it so subsequent encounter actions can target it.
                 _uiState.value = _uiState.value.copy(
                     isSaving = false,
                     selectedCombatantId = enemy.id,
                     errorMessage = null
                 )
 
+                // Notify the UI that the enemy creation operation succeeded.
                 onSuccess()
             } catch (exception: CancellationException) {
                 throw exception
@@ -477,6 +560,7 @@ class EncounterViewModel(
      * Rolls initiative for every combatant in the active encounter.
      */
     fun rollAllInitiative() {
+        // Initiative can only be rolled for an existing active encounter.
         val encounterId = _uiState.value.activeEncounter?.id
 
         if (encounterId.isNullOrBlank()) {
@@ -484,6 +568,7 @@ class EncounterViewModel(
             return
         }
 
+        // Use the shared operation handler for saving state and error handling.
         performAction {
             encounterRepository.rollAllInitiative(encounterId)
         }
@@ -497,6 +582,8 @@ class EncounterViewModel(
         initiative: Int
     ) {
 
+        // Retrieve the encounter ID so the repository knows
+        // which encounter contains the combatant.
         val encounterId = _uiState.value.activeEncounter?.id
 
         if (encounterId.isNullOrBlank()) {
@@ -504,6 +591,8 @@ class EncounterViewModel(
             return
         }
 
+        // Delegate the update to the repository.
+        // The combatant Flow will emit the updated initiative value.
         performAction {
             encounterRepository.updateInitiative(
                 encounterId = encounterId,
@@ -528,6 +617,8 @@ class EncounterViewModel(
             return
         }
 
+        // Persist the new HP value through the repository.
+        // Observed combatant data updates the displayed card afterward.
         performAction {
             encounterRepository.updateHitPoints(
                 encounterId = encounterId,
@@ -549,6 +640,8 @@ class EncounterViewModel(
             return
         }
 
+        // The repository handles initiative progression and round changes.
+        // Its encounter Flow updates the current turn displayed by the UI.
         performAction {
             encounterRepository.advanceTurn(encounterId)
         }
@@ -561,6 +654,7 @@ class EncounterViewModel(
         onSuccess: () -> Unit = {}
     ) {
 
+        // Only an active encounter can be ended.
         val encounterId = _uiState.value.activeEncounter?.id
 
         if (encounterId.isNullOrBlank()) {
@@ -578,7 +672,9 @@ class EncounterViewModel(
                 // Marks the encounter as completed in the database.
                 encounterRepository.endEncounter(encounterId)
 
-                // Stops observing the completed encounter and its combatants.
+                // Stop observing the completed encounter and its combatants.
+                // The session-level encounter list remains observed so the
+                // completed encounter can still appear in previous encounters.
                 encounterJob?.cancel()
                 encounterJob = null
 
@@ -588,8 +684,8 @@ class EncounterViewModel(
                 encounterHistoryJob?.cancel()
                 encounterHistoryJob = null
 
-                // Clears the active encounter so the management screen appears immediately.
-                // The session's encounter list remains observed and will update from Room.
+                // Clear the active encounter data so the tracker returns
+                // to its no-active-encounter state.
                 _uiState.value = _uiState.value.copy(
                     activeEncounter = null,
                     combatants = emptyList(),
@@ -599,6 +695,7 @@ class EncounterViewModel(
                     errorMessage = null
                 )
 
+                // Notify the UI that the encounter has ended successfully.
                 onSuccess()
             } catch (exception: CancellationException) {
                 throw exception
@@ -614,26 +711,38 @@ class EncounterViewModel(
 
     /**
      * Runs a repository operation and updates the saving and error states.
+     *
+     * This helper avoids repeating the same coroutine, loading state
+     * and exception handling logic for simple encounter operations.
      */
     private fun performAction(
         action: suspend () -> Unit
     ) {
         viewModelScope.launch {
+            // Disable actions in the UI while the operation is running
+            // and remove any previous error message.
             _uiState.value = _uiState.value.copy(
                 isSaving = true,
                 errorMessage = null
             )
 
             try {
+                // Execute the repository operation supplied by the caller.
+                // The suspend function allows database work without
+                // blocking the main thread.
                 action()
 
+                // Reset the saving state after successful completion.
                 _uiState.value = _uiState.value.copy(
                     isSaving = false,
                     errorMessage = null
                 )
             } catch (exception: CancellationException) {
+                // Preserve coroutine cancellation rather than converting
+                // it into a normal operation failure.
                 throw exception
             } catch (exception: Exception) {
+                // Report failures through the shared UI state.
                 _uiState.value = _uiState.value.copy(
                     isSaving = false,
                     errorMessage = exception.message
@@ -647,12 +756,14 @@ class EncounterViewModel(
      * Clears an error displayed by the Encounter Tracker.
      */
     fun clearError() {
+        // Remove the current error while preserving the rest of the state.
         _uiState.value = _uiState.value.copy(
             errorMessage = null
         )
     }
 
     // Updates the UI state with an error message.
+    // Used for validation failures that occur before a repository operation.
     private fun setError(message: String) {
         _uiState.value = _uiState.value.copy(
             errorMessage = message

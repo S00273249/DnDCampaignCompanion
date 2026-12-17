@@ -26,16 +26,25 @@ import ie.daniel.dndcampaigncompanion.ui.theme.themedAccentColor
 import ie.daniel.dndcampaigncompanion.ui.theme.themedCardContainerColor
 import ie.daniel.dndcampaigncompanion.ui.theme.themedCardOutlineColor
 
+/**
+ * Displays the campaign-specific statistics for a character.
+ *
+ * Shows level, hit points, gold and the six ability scores.
+ * The player can open a dialog to edit these values.
+ * The ViewModel handles saving the updated assignment.
+ */
 @Composable
 fun CharacterStatsSection(
     assignment: CampaignCharacterEntity,
     viewModel: CharacterViewModel
 ) {
     // Controls whether the statistics editing dialog is visible.
+    // This is local UI state because it only affects whether the dialog is displayed.
     var showStatsDialog by remember {
         mutableStateOf(false)
     }
 
+    // Groups the character's statistics inside a themed card.
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
@@ -51,6 +60,7 @@ fun CharacterStatsSection(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            // Displays the section heading and the action to edit the statistics.
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -76,6 +86,7 @@ fun CharacterStatsSection(
             }
 
             // Displays the character's level, current/max HP and gold.
+            // Each statistic uses a weighted width so the values share the available row space.
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -86,6 +97,8 @@ fun CharacterStatsSection(
                     modifier = Modifier.weight(1f)
                 )
 
+                // Shows current HP alongside maximum HP.
+                // Null values are displayed as zero rather than as missing text.
                 StatValue(
                     label = "Hit Points",
                     value = "${assignment.currentHp ?: 0} / ${assignment.maxHp ?: 0}",
@@ -99,17 +112,19 @@ fun CharacterStatsSection(
                 )
             }
 
+            // Adds a separate heading for the character's six ability scores.
             Text(
                 text = "Ability Scores",
                 style = MaterialTheme.typography.titleMedium,
                 color = themedAccentColor()
             )
 
-            // Displays the first three ability scores.
+            // Displays the first three ability scores: Strength, Dexterity and Constitution.
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                // Optional ability scores display a dash when no value has been entered.
                 StatValue(
                     "STR",
                     assignment.strength?.toString() ?: "—",
@@ -129,7 +144,7 @@ fun CharacterStatsSection(
                 )
             }
 
-            // Displays the remaining three ability scores.
+            // Displays the remaining three ability scores: Intelligence, Wisdom and Charisma.
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -160,17 +175,28 @@ fun CharacterStatsSection(
         CharacterStatsDialog(
             assignment = assignment,
             onDismiss = {
+                // Closes the dialog without saving changes.
                 showStatsDialog = false
             },
             onSave = {
+                // Passes the updated statistics to the ViewModel for persistence.
                 viewModel.saveCampaignStats(it)
+
+                // Closes the dialog after submitting the save operation.
                 showStatsDialog = false
             }
         )
     }
 }
 
-// Displays one statistic inside a subtly contrasting themed panel.
+/**
+ * Displays one statistic inside a subtly contrasting themed panel.
+ *
+ * Reusing this composable keeps the layout, spacing and styling
+ * consistent across level, HP, gold and ability score values.
+ *
+ * The modifier allows each statistic to control its own width in a row.
+ */
 @Composable
 private fun StatValue(
     label: String,
@@ -194,12 +220,14 @@ private fun StatValue(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
+            // Displays the statistic's short label above its value.
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
+            // Uses the theme accent colour to make the value stand out.
             Text(
                 text = value,
                 style = MaterialTheme.typography.titleMedium,

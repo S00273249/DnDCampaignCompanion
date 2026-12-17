@@ -24,12 +24,22 @@ import ie.daniel.dndcampaigncompanion.ui.theme.themedAccentColor
 import ie.daniel.dndcampaigncompanion.ui.theme.themedCardContainerColor
 import ie.daniel.dndcampaigncompanion.ui.theme.themedCardOutlineColor
 
+/**
+ * Displays the inventory belonging to the selected campaign character.
+ *
+ * Allows the player to add new items, edit existing items,
+ * and delete items through the CharacterViewModel.
+ *
+ * The inventory list is supplied by the parent screen, which observes
+ * the relevant character data and updates this composable when it changes.
+ */
 @Composable
 fun CharacterInventorySection(
     inventory: List<CampaignInventoryItemEntity>,
     viewModel: CharacterViewModel
 ) {
-    // Stores the item currently being edited. A null value means a new item is being added.
+    // Stores the item currently being edited.
+    // A null value means a new item is being added.
     var selectedInventoryItem by remember {
         mutableStateOf<CampaignInventoryItemEntity?>(null)
     }
@@ -42,6 +52,7 @@ fun CharacterInventorySection(
     Column(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
+        // Displays the section heading and the action for adding an item.
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
@@ -92,6 +103,7 @@ fun CharacterInventorySection(
                             .padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
+                        // Displays the inventory item's name.
                         Text(
                             text = item.name,
                             style = MaterialTheme.typography.titleMedium,
@@ -99,6 +111,7 @@ fun CharacterInventorySection(
                         )
 
                         // Shows the item's type, quantity and optional gold value.
+                        // The value is only included in the text when it is not null.
                         Text(
                             text = "${item.type} • Quantity: ${item.quantity}" +
                                     (item.value?.let { " • $it gp" } ?: ""),
@@ -106,6 +119,7 @@ fun CharacterInventorySection(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
 
+                        // Places the item actions at the end of the card.
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.End
@@ -124,6 +138,7 @@ fun CharacterInventorySection(
                             }
 
                             // Asks the ViewModel to remove this item from the campaign character.
+                            // The ViewModel handles the data operation and repository interaction.
                             TextButton(
                                 onClick = {
                                     viewModel.deleteInventoryItem(item)
@@ -142,10 +157,12 @@ fun CharacterInventorySection(
     }
 
     // Displays the shared dialog for adding a new item or editing an existing one.
+    // The selected item determines which mode the dialog uses.
     if (showInventoryDialog) {
         InventoryItemDialog(
             existingItem = selectedInventoryItem,
             onDismiss = {
+                // Closes the dialog without saving any changes.
                 showInventoryDialog = false
             },
             onSave = { name, type, quantity, value ->
@@ -153,9 +170,11 @@ fun CharacterInventorySection(
 
                 if (existing == null) {
                     // Creates a new inventory item when nothing was selected.
+                    // The ViewModel handles associating it with the campaign character.
                     viewModel.addInventoryItem(name, type, quantity, value)
                 } else {
-                    // Updates the selected item while keeping its existing database ID.
+                    // Updates the selected item while keeping its existing database ID
+                    // and other entity fields unchanged.
                     viewModel.updateInventoryItem(
                         existing.copy(
                             name = name,
@@ -166,6 +185,7 @@ fun CharacterInventorySection(
                     )
                 }
 
+                // Closes the dialog after submitting the add or update operation.
                 showInventoryDialog = false
             }
         )

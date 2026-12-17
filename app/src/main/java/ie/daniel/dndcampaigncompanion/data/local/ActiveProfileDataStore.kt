@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.map
 
 // Creates a DataStore instance for storing user preferences.
 // The name identifies the preferences file used by the application.
+// DataStore keeps these settings saved even after the app is closed.
 private val Context.dataStore by preferencesDataStore(
     name = "user_preferences"
 )
@@ -17,8 +18,11 @@ private val Context.dataStore by preferencesDataStore(
 /**
  * Available application theme preferences.
  *
- * AUTOMATIC will use the ambient light sensor once that functionality
- * is implemented. Until then, it will use the default dark theme.
+ * AUTOMATIC uses the device's ambient light sensor to decide whether
+ * to display the light or dark theme.
+ *
+ * LIGHT always uses the light theme.
+ * DARK always uses the dark theme.
  */
 enum class ThemePreference {
     AUTOMATIC,
@@ -31,6 +35,9 @@ enum class ThemePreference {
  *
  * DataStore is used to save the currently active user profile,
  * notification reminder preferences and application theme preference.
+ *
+ * The preferences are stored locally on the device and exposed as Flows,
+ * allowing the application to observe changes as they happen.
  */
 class ActiveProfileDataStore(
     private val context: Context
@@ -84,6 +91,9 @@ class ActiveProfileDataStore(
         context.dataStore.data.map { preferences ->
             preferences[THEME_PREFERENCE]
                 ?.let { savedPreference ->
+                    // Converts the saved String back into a ThemePreference enum.
+                    // runCatching prevents an invalid or unknown saved value
+                    // from crashing the application.
                     runCatching {
                         ThemePreference.valueOf(savedPreference)
                     }.getOrNull()
@@ -99,6 +109,7 @@ class ActiveProfileDataStore(
     }
 
     // Removes the active profile ID from DataStore.
+    // This is used when the active profile is cleared or no longer valid.
     suspend fun clearActiveProfile() {
         context.dataStore.edit { preferences ->
             preferences.remove(ACTIVE_PROFILE_ID)
@@ -134,6 +145,8 @@ class ActiveProfileDataStore(
     }
 
     // Saves the user's selected application theme preference.
+    // The enum is stored as a String using its name, for example "AUTOMATIC".
+    // MainActivity reads this value to determine which theme to display.
     suspend fun setThemePreference(preference: ThemePreference) {
         context.dataStore.edit { preferences ->
             preferences[THEME_PREFERENCE] = preference.name
@@ -145,6 +158,8 @@ class ActiveProfileDataStore(
  * Stores the enabled or disabled state of each session reminder.
  *
  * All four reminders are enabled by default.
+ * These values are used to determine which session notifications
+ * should be scheduled for the user.
  */
 data class SessionReminderPreferences(
     val reminder24Hours: Boolean = true,

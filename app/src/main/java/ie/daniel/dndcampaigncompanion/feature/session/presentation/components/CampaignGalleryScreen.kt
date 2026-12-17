@@ -38,7 +38,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -52,6 +53,25 @@ import ie.daniel.dndcampaigncompanion.ui.theme.themedCardOutlineColor
 import ie.daniel.dndcampaigncompanion.ui.theme.themedPrimaryActionColor
 import ie.daniel.dndcampaigncompanion.ui.theme.themedPrimaryActionContentColor
 
+/**
+ * Displays the campaign photo gallery.
+ *
+ * Supports viewing individual photos, displaying upload details,
+ * and deleting photos when the current user has permission.
+ *
+ * The layout adapts to portrait and landscape orientations and uses
+ * the application's shared light and dark theme styling.
+ *
+ * @param photos Campaign photos currently available for display.
+ * @param uploaderUsernames Maps uploader profile IDs to their usernames.
+ * @param isLoading Indicates whether the gallery is loading its data.
+ * @param errorMessage Optional error message displayed when loading fails.
+ * @param currentUserId ID of the currently active profile.
+ * @param isDungeonMaster Determines whether the current user has DM privileges.
+ * @param onDeletePhoto Callback requesting deletion of a photo by its ID.
+ * @param onAddPhotoClick Callback used to open the photo capture/import flow.
+ * @param modifier Modifier supplied by the parent screen.
+ */
 @Composable
 fun CampaignGalleryScreen(
     photos: List<CampaignPhotoEntity>,
@@ -64,19 +84,33 @@ fun CampaignGalleryScreen(
     onAddPhotoClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    // Stores the photo currently selected for viewing in the details dialog.
+    // Local Compose state controls which dialog is displayed.
     var selectedPhoto by remember {
         mutableStateOf<CampaignPhotoEntity?>(null)
     }
 
+    // Stores the photo awaiting deletion confirmation.
+    // Deletion is not requested until the user confirms the dialog.
     var photoToDelete by remember {
         mutableStateOf<CampaignPhotoEntity?>(null)
     }
 
-    // Determines the layout based on the device orientation.
-    val configuration = LocalConfiguration.current
-    val isLandscape = configuration.screenWidthDp > configuration.screenHeightDp
+    // Retrieve the current window's actual dimensions.
+    // LocalWindowInfo provides the container size in pixels rather than
+    // using Configuration's screen dimensions.
+    val windowInfo = LocalWindowInfo.current
+    val density = LocalDensity.current
 
-    // Selects the appropriate background texture for the active theme.
+    // Convert the window dimensions from pixels to Dp before comparing them.
+    // This determines whether the available window space is landscape.
+    val isLandscape = with(density) {
+        windowInfo.containerSize.width.toDp() >
+                windowInfo.containerSize.height.toDp()
+    }
+
+    // Select the appropriate background texture for the active theme.
+    // Luminance helps identify whether the current background is light or dark.
     val isLightTheme = MaterialTheme.colorScheme.background.luminance() > 0.5f
     val backgroundImage = if (isLightTheme) {
         R.drawable.arcane_handmade_paper_background
@@ -84,11 +118,12 @@ fun CampaignGalleryScreen(
         R.drawable.ember_leather_background
     }
 
-    // Uses the shared ThemeHelpers card colours and outline for consistency.
+    // Use shared theme helpers so gallery cards have consistent colours
+    // and outlines across the application's different screens.
     val galleryCardColor = themedCardContainerColor()
     val galleryCardOutline = themedCardOutlineColor()
 
-    // Places the background texture behind all existing Gallery content.
+    // Place the background texture behind the gallery content.
     Box(
         modifier = modifier.fillMaxSize()
     ) {
@@ -102,6 +137,7 @@ fun CampaignGalleryScreen(
         Column(
             modifier = Modifier.fillMaxSize()
         ) {
+            // Adjust the heading size and alignment for landscape.
             Text(
                 text = "Campaign Gallery",
                 style = if (isLandscape) {
@@ -126,7 +162,8 @@ fun CampaignGalleryScreen(
             )
 
             if (isLandscape) {
-                // Places the add button beside the images in landscape orientation.
+                // In landscape, place the add-photo button beside the gallery
+                // instead of using valuable vertical space beneath the grid.
                 Row(
                     modifier = Modifier
                         .weight(1f)
@@ -144,6 +181,7 @@ fun CampaignGalleryScreen(
                         modifier = Modifier.weight(1f)
                     )
 
+                    // Opens the parent screen's photo capture/import workflow.
                     IconButton(
                         onClick = onAddPhotoClick,
                         modifier = Modifier.padding(horizontal = 8.dp)
@@ -156,7 +194,7 @@ fun CampaignGalleryScreen(
                     }
                 }
             } else {
-                // Keeps the original portrait gallery layout.
+                // Portrait keeps the gallery grid above the add-photo button.
                 CampaignGalleryPhotosContent(
                     photos = photos,
                     isLoading = isLoading,
@@ -168,7 +206,7 @@ fun CampaignGalleryScreen(
                     modifier = Modifier.weight(1f)
                 )
 
-                // Places the add button at the bottom centre in portrait orientation.
+                // Centre the add-photo button beneath the gallery.
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -189,7 +227,11 @@ fun CampaignGalleryScreen(
         }
     }
 
+    // Display details for the photo selected from the gallery.
     selectedPhoto?.let { photo ->
+
+        // Resolve the uploader's username using their profile ID.
+        // Fall back to a readable label if their username is unavailable.
         val uploaderName = uploaderUsernames[photo.uploadedByUserId]
             ?: "Unknown User"
 
@@ -203,6 +245,7 @@ fun CampaignGalleryScreen(
                 Column(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
+                    // Use the caption as the dialog heading when available.
                     Text(
                         text = photo.caption?.takeIf { it.isNotBlank() }
                             ?: "Campaign Photo",
@@ -222,7 +265,9 @@ fun CampaignGalleryScreen(
                 Column(
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    // Displays the image with rounded corners without cropping it.
+                    // Display the full image without cropping it.
+                    // A maximum height keeps large photos from overwhelming
+                    // the dialog, particularly in landscape orientation.
                     AsyncImage(
                         model = photo.imageUri,
                         contentDescription = photo.caption
@@ -234,7 +279,8 @@ fun CampaignGalleryScreen(
                         contentScale = ContentScale.Fit
                     )
 
-                    // Groups the photo information into a separate themed surface.
+                    // Group the photo metadata inside a themed surface
+                    // to visually separate it from the image.
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(16.dp),
@@ -248,11 +294,14 @@ fun CampaignGalleryScreen(
                             modifier = Modifier.padding(14.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
+                            // Campaign associated with this photo.
                             PhotoDetail(
                                 label = "Campaign",
                                 value = photo.campaignName
                             )
 
+                            // Session is optional because campaign photos
+                            // may not always be associated with a session.
                             photo.sessionName?.let { sessionName ->
                                 PhotoDetail(
                                     label = "Session",
@@ -260,6 +309,7 @@ fun CampaignGalleryScreen(
                                 )
                             }
 
+                            // Only display the caption if it contains text.
                             if (!photo.caption.isNullOrBlank()) {
                                 PhotoDetail(
                                     label = "Caption",
@@ -267,6 +317,7 @@ fun CampaignGalleryScreen(
                                 )
                             }
 
+                            // Display the uploader's resolved username.
                             PhotoDetail(
                                 label = "Uploaded by",
                                 value = uploaderName
@@ -276,6 +327,7 @@ fun CampaignGalleryScreen(
                 }
             },
             confirmButton = {
+                // Close the details dialog without changing the photo.
                 TextButton(
                     onClick = {
                         selectedPhoto = null
@@ -288,9 +340,13 @@ fun CampaignGalleryScreen(
                 }
             },
             dismissButton = {
+                // Only the uploader or Dungeon Master can request deletion.
+                // This is a UI permission check; the parent callback handles
+                // the actual deletion operation.
                 if (photo.uploadedByUserId == currentUserId || isDungeonMaster) {
                     TextButton(
                         onClick = {
+                            // Close the details dialog and open confirmation.
                             photoToDelete = photo
                             selectedPhoto = null
                         }
@@ -305,9 +361,11 @@ fun CampaignGalleryScreen(
         )
     }
 
+    // Show a separate confirmation dialog for the photo awaiting deletion.
     photoToDelete?.let { photo ->
         AlertDialog(
             onDismissRequest = {
+                // Dismiss confirmation without deleting the photo.
                 photoToDelete = null
             },
             containerColor = MaterialTheme.colorScheme.surface,
@@ -318,6 +376,7 @@ fun CampaignGalleryScreen(
                 )
             },
             text = {
+                // Warn the user that deletion cannot be undone.
                 Text(
                     text = "Are you sure you want to delete this campaign photo? This action cannot be undone.",
                     color = MaterialTheme.colorScheme.onSurface
@@ -326,7 +385,11 @@ fun CampaignGalleryScreen(
             confirmButton = {
                 Button(
                     onClick = {
+                        // Request deletion through the parent screen,
+                        // which is responsible for handling the data operation.
                         onDeletePhoto(photo.id)
+
+                        // Close the dialog once the deletion is requested.
                         photoToDelete = null
                     },
                     colors = androidx.compose.material3.ButtonDefaults.buttonColors(
@@ -338,6 +401,7 @@ fun CampaignGalleryScreen(
                 }
             },
             dismissButton = {
+                // Allow the user to cancel the deletion request.
                 OutlinedButton(
                     onClick = {
                         photoToDelete = null
@@ -353,6 +417,12 @@ fun CampaignGalleryScreen(
     }
 }
 
+/**
+ * Displays one piece of photo metadata using a label and its value.
+ *
+ * Reusable by the photo details dialog to keep information consistently
+ * spaced and styled.
+ */
 @Composable
 private fun PhotoDetail(
     label: String,
@@ -361,12 +431,14 @@ private fun PhotoDetail(
     Column(
         verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
+        // Smaller label identifies the information displayed underneath.
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
+        // Display the actual metadata value using the main body text style.
         Text(
             text = value,
             style = MaterialTheme.typography.bodyMedium,
@@ -376,6 +448,21 @@ private fun PhotoDetail(
     }
 }
 
+/**
+ * Displays the gallery's loading, error, empty or populated state.
+ *
+ * Keeping these states in a separate composable simplifies the main gallery
+ * screen and allows it to reuse the same content area in both orientations.
+ *
+ * @param photos Photos to display when loading has completed successfully.
+ * @param isLoading Indicates whether gallery data is still being loaded.
+ * @param errorMessage Optional error displayed if loading fails.
+ * @param onPhotoClick Callback invoked when a gallery photo is selected.
+ * @param isLandscape Determines how many grid columns are displayed.
+ * @param galleryCardColor Shared theme colour used by gallery cards.
+ * @param galleryCardOutline Shared theme outline colour used by gallery cards.
+ * @param modifier Modifier supplied by the parent gallery layout.
+ */
 @Composable
 private fun CampaignGalleryPhotosContent(
     photos: List<CampaignPhotoEntity>,
@@ -387,8 +474,10 @@ private fun CampaignGalleryPhotosContent(
     galleryCardOutline: androidx.compose.ui.graphics.Color,
     modifier: Modifier = Modifier
 ) {
+    // Display the appropriate content based on the gallery's current state.
     when {
         isLoading -> {
+            // Show a progress indicator while the photos are being loaded.
             Box(
                 modifier = modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center
@@ -400,6 +489,7 @@ private fun CampaignGalleryPhotosContent(
         }
 
         errorMessage != null -> {
+            // Display the loading error inside a themed card.
             Box(
                 modifier = modifier
                     .fillMaxSize()
@@ -427,6 +517,8 @@ private fun CampaignGalleryPhotosContent(
         }
 
         photos.isEmpty() -> {
+            // Explain that the gallery is empty and encourage the user
+            // to add photos through the add-photo button.
             Box(
                 modifier = modifier
                     .fillMaxSize()
@@ -474,7 +566,9 @@ private fun CampaignGalleryPhotosContent(
         }
 
         else -> {
-            // Uses two columns in portrait and four columns in landscape.
+            // Use two columns in portrait and four in landscape.
+            // A staggered grid allows photos with different dimensions
+            // to occupy their natural image heights.
             LazyVerticalStaggeredGrid(
                 columns = if (isLandscape) {
                     StaggeredGridCells.Fixed(4)
@@ -486,11 +580,15 @@ private fun CampaignGalleryPhotosContent(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalItemSpacing = 8.dp
             ) {
+                // Use each photo's database ID as a stable key.
+                // Compose can use these keys to track items efficiently
+                // when the gallery list changes.
                 items(
                     items = photos,
                     key = { photo -> photo.id }
                 ) { photo ->
-                    // Each photo fills its grid column while retaining its original aspect ratio.
+                    // Each photo occupies one grid cell and opens its
+                    // details dialog when the user taps the card.
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -507,6 +605,8 @@ private fun CampaignGalleryPhotosContent(
                         )
                     ) {
                         Column {
+                            // Display the full photo without cropping,
+                            // preserving its original aspect ratio.
                             AsyncImage(
                                 model = photo.imageUri,
                                 contentDescription = photo.caption
@@ -517,6 +617,8 @@ private fun CampaignGalleryPhotosContent(
                                 contentScale = ContentScale.Fit
                             )
 
+                            // Only display a caption when one exists.
+                            // Limit its height to keep cards compact.
                             if (!photo.caption.isNullOrBlank()) {
                                 Text(
                                     text = photo.caption,

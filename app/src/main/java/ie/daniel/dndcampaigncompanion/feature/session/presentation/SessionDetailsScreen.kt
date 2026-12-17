@@ -52,15 +52,23 @@ fun SessionDetailsScreen(
     onStartSession: () -> Unit,
     onEnterSession: () -> Unit
 ) {
+    // Controls whether the user is asked to confirm session cancellation.
     var showCancelDialog by remember { mutableStateOf(false) }
 
+    // Load the selected session whenever the sessionId changes.
+    // LaunchedEffect runs this operation when the composable enters
+    // composition and restarts it if the sessionId changes.
     LaunchedEffect(sessionId) {
         sessionViewModel.loadSession(sessionId)
     }
 
+    // Collect the ViewModel's StateFlows as Compose state.
+    // Changes to the session data or operation status automatically
+    // trigger recomposition of the screen.
     val uiState by sessionViewModel.uiState.collectAsState()
     val operationState by sessionViewModel.operationUiState.collectAsState()
 
+    // Select the appropriate decorative background for the active theme.
     val isLightTheme = MaterialTheme.colorScheme.background.luminance() > 0.5f
     val backgroundImage = if (isLightTheme) {
         R.drawable.arcane_handmade_paper_background
@@ -68,6 +76,7 @@ fun SessionDetailsScreen(
         R.drawable.ember_leather_background
     }
 
+    // Box allows the background image to remain behind the screen content.
     Box(
         modifier = Modifier.fillMaxSize()
     ) {
@@ -79,6 +88,7 @@ fun SessionDetailsScreen(
             contentScale = ContentScale.Crop
         )
 
+        // Display a loading indicator while the ViewModel retrieves the session.
         if (uiState.isLoading) {
             Column(
                 modifier = Modifier.fillMaxSize(),
@@ -92,6 +102,8 @@ fun SessionDetailsScreen(
             return@Box
         }
 
+        // If loading failed or no session was found, display an error
+        // and allow the user to return to the previous screen.
         if (uiState.errorMessage != null || uiState.session == null) {
             // The error message and Back button can scroll together if needed.
             LazyColumn(
@@ -119,17 +131,23 @@ fun SessionDetailsScreen(
             return@Box
         }
 
+        // The session is available at this point, so the non-null assertion
+        // is safe following the loading/error checks above.
         val session = uiState.session!!
 
+        // Formatters control how the stored timestamps are displayed.
         val dateFormatter = DateTimeFormatter.ofPattern("EEEE, dd MMMM yyyy")
         val timeFormatter = DateTimeFormatter.ofPattern("HH:mm")
         val dateTimeFormatter = DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm")
 
+        // Convert stored Unix timestamps into the device's local time zone.
         val zoneId = ZoneId.systemDefault()
 
         val scheduledDateTime = Instant.ofEpochMilli(session.scheduledAt)
             .atZone(zoneId)
 
+        // These timestamps are nullable because a session may not
+        // have started or completed yet.
         val startedDateTime = session.startedAt?.let {
             Instant.ofEpochMilli(it).atZone(zoneId)
         }
@@ -155,7 +173,7 @@ fun SessionDetailsScreen(
                 )
             }
 
-            // Displays the current session status.
+            // Convert the stored enum status into a readable label.
             item {
                 Text(
                     text = when (session.status) {
@@ -169,7 +187,7 @@ fun SessionDetailsScreen(
                 )
             }
 
-            // Scheduled date and time.
+            // Scheduled date and time are always available for the session.
             item {
                 SessionDetailItem(
                     label = "Scheduled Date",
@@ -184,7 +202,7 @@ fun SessionDetailsScreen(
                 )
             }
 
-            // Displays the session description if one exists.
+            // Only display the description if it exists and is not blank.
             session.description?.takeIf { it.isNotBlank() }?.let {
                 item {
                     SessionDetailItem(
@@ -194,7 +212,7 @@ fun SessionDetailsScreen(
                 }
             }
 
-            // Displays when the session was started.
+            // Show the actual start time once the session has started.
             if (startedDateTime != null) {
                 item {
                     SessionDetailItem(
@@ -204,7 +222,7 @@ fun SessionDetailsScreen(
                 }
             }
 
-            // Displays when the session was completed.
+            // Show the completion time once the session has finished.
             if (completedDateTime != null) {
                 item {
                     SessionDetailItem(
@@ -214,7 +232,8 @@ fun SessionDetailsScreen(
                 }
             }
 
-            // Displays any error returned by a session operation.
+            // Display any error returned by a session operation,
+            // such as failing to start or cancel the session.
             operationState.errorMessage?.let { error ->
                 item {
                     Text(
@@ -225,12 +244,17 @@ fun SessionDetailsScreen(
                 }
             }
 
-            // Displays the actions available for the current session status.
+            // The available actions depend on the session's current status.
+            // Each status exposes different actions and information.
             when (session.status) {
                 SessionStatus.PLANNED -> {
+                    // A planned session can be started.
                     item {
                         Button(
                             onClick = {
+                                // Ask the ViewModel to start the session.
+                                // Navigate to the active session only after
+                                // the ViewModel reports a successful operation.
                                 sessionViewModel.startSession(session.id) {
                                     onStartSession()
                                 }
@@ -242,6 +266,7 @@ fun SessionDetailsScreen(
                                 contentColor = themedPrimaryActionContentColor()
                             )
                         ) {
+                            // Update the button label while the operation runs.
                             Text(
                                 text = if (operationState.isProcessing) {
                                     "Starting Session..."
@@ -252,6 +277,7 @@ fun SessionDetailsScreen(
                         }
                     }
 
+                    // Cancellation requires confirmation before proceeding.
                     item {
                         OutlinedButton(
                             onClick = {
@@ -269,6 +295,7 @@ fun SessionDetailsScreen(
                 }
 
                 SessionStatus.IN_PROGRESS -> {
+                    // An already started session can be entered directly.
                     item {
                         Button(
                             onClick = onEnterSession,
@@ -284,6 +311,8 @@ fun SessionDetailsScreen(
                 }
 
                 SessionStatus.COMPLETED -> {
+                    // Completed sessions display a status message
+                    // instead of offering start or cancel actions.
                     item {
                         Text(
                             text = "This session has been completed.",
@@ -293,6 +322,7 @@ fun SessionDetailsScreen(
                 }
 
                 SessionStatus.CANCELLED -> {
+                    // Cancelled sessions display their final status.
                     item {
                         Text(
                             text = "This session has been cancelled.",
@@ -321,6 +351,8 @@ fun SessionDetailsScreen(
         if (showCancelDialog) {
             AlertDialog(
                 onDismissRequest = {
+                    // Prevent dismissing the dialog while cancellation
+                    // is being processed to avoid interrupting the operation.
                     if (!operationState.isProcessing) {
                         showCancelDialog = false
                     }
@@ -337,6 +369,9 @@ fun SessionDetailsScreen(
                 confirmButton = {
                     TextButton(
                         onClick = {
+                            // Cancel the session through the ViewModel.
+                            // On success, close the dialog and reload the
+                            // session so the updated status is displayed.
                             sessionViewModel.cancelSession(session.id) {
                                 showCancelDialog = false
                                 sessionViewModel.loadSession(sessionId)
@@ -374,6 +409,9 @@ fun SessionDetailsScreen(
 
 /**
  * Displays an individual session detail using a label and its value.
+ *
+ * This reusable composable keeps the layout and styling of session
+ * information consistent throughout the details screen.
  */
 @Composable
 private fun SessionDetailItem(
@@ -384,6 +422,7 @@ private fun SessionDetailItem(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
+        // The label uses the theme accent to distinguish it from its value.
         Text(
             text = label,
             style = MaterialTheme.typography.titleSmall,

@@ -5,6 +5,9 @@ package ie.daniel.dndcampaigncompanion.feature.session.presentation
  *
  * The available destinations depend on whether the selected profile
  * belongs to a player or the Dungeon Master.
+ *
+ * Each destination has a display label and an emoji icon that can be
+ * used by the session navigation UI.
  */
 enum class ActiveSessionDestination(
     val label: String,

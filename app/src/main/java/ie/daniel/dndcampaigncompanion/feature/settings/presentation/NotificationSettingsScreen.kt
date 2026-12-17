@@ -59,6 +59,7 @@ fun NotificationSettingsScreen(
     viewModel: NotificationSettingsViewModel,
     onBack: () -> Unit
 ) {
+    // Provides access to Android services, permissions and application settings.
     val context = LocalContext.current
 
     // Observes the saved notification preferences from the ViewModel.
@@ -66,9 +67,12 @@ fun NotificationSettingsScreen(
     val reminderPreferences by
     viewModel.reminderPreferences.collectAsState()
 
+    // Determines whether the current Material theme is light or dark.
+    // This is used to select the matching background texture.
     val isLightTheme = MaterialTheme.colorScheme.background.luminance() > 0.5f
 
     // Tracks whether notification permission has been granted.
+    // Android versions before 13 do not require the runtime notification permission.
     var notificationPermissionGranted by remember {
         mutableStateOf(
             Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
@@ -79,15 +83,19 @@ fun NotificationSettingsScreen(
         )
     }
 
-    // Requests notification permission when the user opens this screen.
+    // Creates a launcher for Android's runtime permission request.
+    // The callback receives the result after the user responds to the request.
     val notificationPermissionLauncher =
         rememberLauncherForActivityResult(
             contract = ActivityResultContracts.RequestPermission()
         ) { isGranted ->
+            // Updates local UI state to reflect the permission result.
             notificationPermissionGranted = isGranted
         }
 
-    // Requests permission automatically on Android 13 and newer.
+    // Runs when this screen enters composition.
+    // On Android 13 and newer, requests notification permission
+    // if it has not already been granted.
     LaunchedEffect(Unit) {
         if (
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -99,6 +107,8 @@ fun NotificationSettingsScreen(
         }
     }
 
+    // Scaffold provides the screen's layout structure and content padding.
+    // A transparent container allows the background image to remain visible.
     Scaffold(
         containerColor = androidx.compose.ui.graphics.Color.Transparent
     ) { innerPadding ->
@@ -147,7 +157,7 @@ fun NotificationSettingsScreen(
                     )
                 }
 
-                // Explains when notification permission is required.
+                // Displays a warning and settings shortcut when permission is missing.
                 if (!notificationPermissionGranted) {
                     item {
                         Card(
@@ -177,11 +187,14 @@ fun NotificationSettingsScreen(
                                 )
 
                                 // Opens the application's notification settings in Android.
+                                // This lets the user grant permission manually if needed.
                                 Button(
                                     onClick = {
                                         val intent = Intent(
                                             Settings.ACTION_APP_NOTIFICATION_SETTINGS
                                         ).apply {
+                                            // Identifies which application's settings
+                                            // Android should display.
                                             putExtra(
                                                 Settings.EXTRA_APP_PACKAGE,
                                                 context.packageName
@@ -265,6 +278,8 @@ fun NotificationSettingsScreen(
  * Displays an individual notification preference.
  *
  * Each setting contains a title, description and switch.
+ * The current checked state comes from the ViewModel,
+ * while changes are sent back through the supplied callback.
  */
 @Composable
 private fun ReminderSetting(
@@ -273,6 +288,8 @@ private fun ReminderSetting(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
+    // Uses shared theme helpers so the card looks consistent
+    // with the rest of the application in light and dark mode.
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -283,6 +300,8 @@ private fun ReminderSetting(
             themedCardOutlineColor()
         )
     ) {
+        // Places the reminder description on the left
+        // and the toggle switch on the right.
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -291,6 +310,8 @@ private fun ReminderSetting(
             verticalAlignment = Alignment.CenterVertically
         ) {
             // Displays the reminder title and its description.
+            // weight(1f) allows the text to use the available width
+            // while leaving space for the switch.
             Column(
                 modifier = Modifier.weight(1f)
             ) {
@@ -300,6 +321,7 @@ private fun ReminderSetting(
                     color = themedAccentColor()
                 )
 
+                // Adds a small gap between the title and description.
                 Spacer(modifier = Modifier.height(4.dp))
 
                 Text(
@@ -309,7 +331,9 @@ private fun ReminderSetting(
                 )
             }
 
-            // Allows the user to enable or disable this reminder.
+            // Displays the saved reminder state.
+            // When toggled, sends the new Boolean value to the ViewModel
+            // so the preference can be updated and persisted.
             Switch(
                 checked = checked,
                 onCheckedChange = onCheckedChange
