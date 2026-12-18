@@ -541,25 +541,55 @@ Once Gradle synchronisation has completed:
 3. Build the project.
 4. Run the application.
 
-Alternatively, build the debug APK from the project root using the Gradle wrapper:
-
-```bash
-./gradlew assembleDebug
-```
-
-On Windows:
-
-```bash
-gradlew.bat assembleDebug
-```
-
-The debug APK is generated in:
-
-```text
-app/build/outputs/apk/debug/
-```
-
 ---
+
+### Using the Application
+
+The following steps provide a walkthrough of the application’s main functionality, from initial setup to testing the features available during an active session.
+
+#### 1. Initial Setup
+
+1. Launch the application.
+2. Create a user profile to act as the Dungeon Master (DM).
+3. Create additional profiles for the players participating in the campaign.
+4. Switch to each player profile and create a player character for that profile.
+5. Switch back to the DM profile.
+6. Create a new campaign.
+7. Add the player profiles to the campaign.
+8. Switch to each player profile and assign the appropriate character to the campaign.
+
+#### 2. Create a Campaign Session
+
+1. Switch to the DM profile.
+2. Navigate to the campaign and create a new session.
+3. Set the session details and schedule it for a suitable time.
+4. Save the session.
+
+#### 3. Test Session Reminders and Theme Preferences
+
+1. Navigate to the theme preferences screen.
+2. Grant the required permissions when prompted.
+3. Select **Automatic** theme mode to test the ambient light sensor and automatic theme switching.
+4. Navigate to the notification preferences screen.
+5. Grant notification permissions if prompted.
+6. Schedule a session close to one of the available reminder intervals (24 hours, 3 hours, 1 hour, or 15 minutes) to test session reminder functionality using WorkManager.
+
+#### 4. Start and Explore an Active Session
+
+1. Switch to the DM profile.
+2. Navigate to the scheduled campaign session and start it.
+3. Enter the Active Session workspace.
+4. Use the profile switcher to switch between the DM and player profiles.
+5. Explore the Active Session workspace from both perspectives.
+6. Visit each available tab and test its functionality, including session information, notes, dice rolling, and encounter management.
+
+#### 5. Test Photo Capture and Import
+
+1. Navigate to the gallery screen.
+2. Grant camera and gallery permissions when prompted.
+3. Test capturing a photo using the device camera.
+4. Test importing an existing image from the device gallery.
+5. Verify that the images are available within the application.
 
 ## Permissions and Device Features
 
@@ -652,6 +682,7 @@ Potential future enhancements could include:
 - Expanded encounter and combat functionality.
 - Further accessibility and interface improvements.
 - Additional gameplay tools and campaign utilities.
+- Improved styling and responsiveness.
 
 These are possible future extensions rather than requirements for the current completed application.
 
